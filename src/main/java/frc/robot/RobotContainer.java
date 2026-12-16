@@ -120,6 +120,10 @@ public class RobotContainer {
 	public static Climber climber;
 	public static Intake intake;
 	private final LoggedNetworkChooser<Command> autoChooser;
+    private final Command motionWarmup;
+    public void cancelWarmup() {
+        if (motionWarmup.isScheduled()) motionWarmup.cancel();
+    }
 	public static final LoggableTunedNumber humanPlayerWaitTime = new LoggableTunedNumber(
 			"AutoToggles/HumanPlayerWaitTime", .425, TuningConstants.isTuningMacros);
 	// [Map<String,>,]
@@ -626,7 +630,8 @@ public class RobotContainer {
 			PPLibTelemetry.enableCompetitionMode();
 		}
 
-		CommandScheduler.getInstance().schedule(new PathfindingCommand(
+		motionWarmup = com.pathplanner.lib.commands.FollowPathCommand.warmupCommand()
+                .andThen(new PathfindingCommand(
 				new Pose2d(15.0, 4.0, Rotation2d.k180deg),
 				new PathConstraints(8, 11, 4, 4),
 				() -> new Pose2d(1.5, 4, Rotation2d.ZERO),
@@ -635,11 +640,12 @@ public class RobotContainer {
 				},
 				new PPHolonomicDriveController(
 						new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
-				DriveConstants.mainConfig)
+				DriveConstants.mainConfig))
 				.andThen(Commands.print("[PathPlanner] PathfindingCommand finished warmup"))
 				.ignoringDisable(true)
 				.finallyDo(() -> RobotContainer.field.getObject("target pose")
-						.setPose(new Pose2d(-50, -50, new Rotation2d()))));
+						.setPose(new Pose2d(-50, -50, new Rotation2d())));
+        if (!org.wpilib.driverstation.RobotState.isEnabled()) motionWarmup.schedule();
 		/*
 		 * if (!superStructure.leds.gifFound(ImageStates.Error)) {
 		 * Logger.recordOutput("LEDS/Main",
