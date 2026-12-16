@@ -59,7 +59,7 @@ public class OdometryThreadReal extends Thread implements OdometryThread {
                 TimeUtil.delay(1.0 / DriveConstants.TrainConstants.odomHz);
                 // BaseStatusSignal.refreshAll();
             }
-            case CTRE_ON_CANIVORE ->
+            case CTRE_ON_SYSTEMCORE ->
                 BaseStatusSignal.waitForAll(2.0/DriveConstants.TrainConstants.odomHz, statusSignals.toArray(new BaseStatusSignal[0]));
         }
     }

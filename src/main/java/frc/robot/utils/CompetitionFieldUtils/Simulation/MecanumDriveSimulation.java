@@ -136,7 +136,7 @@ public class MecanumDriveSimulation extends SimplifiedHolonomicDriveSimulation {
 		@Override
 		public void updateInputs(OdometryThreadInputs inputs) {
 			inputs.measurementTimeStamps = new double[DriveConstants.RobotPhysicsSimulationConfigs.SIM_ITERATIONS_PER_ROBOT_PERIOD];
-			final double robotStartingTimeStamps = Logger.getTimestamp(),
+			final double robotStartingTimeStamps = frc.robot.utils.maths.TimeUtil.getLogTimeSeconds(),
 					iterationPeriodSeconds = Robot.defaultPeriodSecs
 							/ DriveConstants.RobotPhysicsSimulationConfigs.SIM_ITERATIONS_PER_ROBOT_PERIOD;
 			for (int i = 0; i < DriveConstants.RobotPhysicsSimulationConfigs.SIM_ITERATIONS_PER_ROBOT_PERIOD; i++)

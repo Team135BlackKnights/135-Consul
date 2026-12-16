@@ -10,7 +10,6 @@ import org.wpilib.units.measure.Voltage;
 import org.wpilib.driverstation.*;
 import org.wpilib.simulation.BatterySim;
 import org.wpilib.simulation.RoboRioSim;
-import org.wpilib.smartdashboard.SmartDashboard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -92,8 +91,8 @@ public class SimulatedBattery {
         }
 
         RoboRioSim.setVInVoltage(batteryVoltageVolts);
-        SmartDashboard.putNumber("BatterySim/TotalCurrent (Amps)", totalCurrentAmps);
-        SmartDashboard.putNumber("BatterySim/BatteryVoltage (Volts)", batteryVoltageVolts);
+        org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("BatterySim/TotalCurrent (Amps)").setDouble(totalCurrentAmps);
+        org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("BatterySim/BatteryVoltage (Volts)").setDouble(batteryVoltageVolts);
     }
 
     /**

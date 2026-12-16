@@ -87,7 +87,7 @@ public class AimToObject extends Command {
   private boolean isFinished = false;
   private double searchStartTimestampSec = 0.0;
   private double lastValidObservationTimestampSec = Double.NEGATIVE_INFINITY;
-  private Translation2d latestObjectFieldTarget = Translation2d.kZero;
+  private Translation2d latestObjectFieldTarget = Translation2d.ZERO;
   private boolean latestObservationBlockedByTower = false;
   private SlewRateLimiter xVelocityLimiter = new SlewRateLimiter(MAX_ACCEL_METERS_PER_SEC_SQ);
   private SlewRateLimiter yVelocityLimiter = new SlewRateLimiter(MAX_ACCEL_METERS_PER_SEC_SQ);
@@ -240,7 +240,7 @@ public class AimToObject extends Command {
     Translation2d protectedIntakePoint = getProtectedIntakePoint(robotPose);
     Translation2d captureIntakePoint = getCaptureIntakePoint(robotPose, objectField);
     Translation2d robotToObject = getCaptureErrorVector(robotPose, objectField);
-    Translation2d driveVelocity = Translation2d.kZero;
+    Translation2d driveVelocity = Translation2d.ZERO;
     if (robotToObject.getNorm() > 1e-6 && Math.abs(forwardCommand) > 1e-6) {
       driveVelocity = robotToObject.div(robotToObject.getNorm()).times(forwardCommand);
       driveVelocity = applyMotionLimits(driveVelocity, protectedIntakePoint, objectField, robotPose, angularCommand);
@@ -342,7 +342,7 @@ public class AimToObject extends Command {
     Translation2d toSearchPose = searchPose.getTranslation().minus(protectedIntakePoint);
     double distanceToSearchPose = toSearchPose.getNorm();
 
-    Translation2d driveVelocity = Translation2d.kZero;
+    Translation2d driveVelocity = Translation2d.ZERO;
     if (distanceToSearchPose > SEARCH_POSE_TOLERANCE_METERS) {
       double speed = Math.min(SEARCH_MAX_SPEED_METERS_PER_SEC, SEARCH_DRIVE_KP * distanceToSearchPose);
       driveVelocity = toSearchPose.div(distanceToSearchPose).times(speed);
@@ -475,7 +475,7 @@ public class AimToObject extends Command {
   }
 
   private Rotation2d getSearchHeading(Translation2d searchPoint, Translation2d hubCenter) {
-    Rotation2d outwardHeading = searchPoint.minus(hubCenter).getAngle();
+    Rotation2d outwardHeading = searchPoint.minus(hubCenter).getAngle().orElse(Rotation2d.ZERO);
     double biasSign = searchPoint.getY() >= FieldConstants.FIELD_HEIGHT / 2.0 ? -1.0 : 1.0;
     Rotation2d biasedHeading = outwardHeading.rotateBy(Rotation2d.fromDegrees(biasSign * SEARCH_BIAS_DEG));
     double sweepPeriod = Math.max(SEARCH_SWEEP_PERIOD_SEC, 0.1);
@@ -707,7 +707,7 @@ public class AimToObject extends Command {
         robotPose.getRotation().plus(Rotation2d.fromRadians(desiredAngularVelocityRadPerSec * 0.02));
     Translation2d nextProtectedIntakePoint = getProtectedIntakePoint(nextRobotPosition, nextRobotHeading);
     if (isInsideTowerNoGoZone(nextProtectedIntakePoint)) {
-      return Translation2d.kZero;
+      return Translation2d.ZERO;
     }
 
     return desiredFieldVelocity;
@@ -727,7 +727,7 @@ public class AimToObject extends Command {
         robotPose.getRotation().plus(Rotation2d.fromRadians(desiredAngularVelocityRadPerSec * 0.02));
     Translation2d nextProtectedIntakePoint = getProtectedIntakePoint(nextRobotPosition, nextRobotHeading);
     if (isInsideTrenchWallNoGoZone(nextProtectedIntakePoint)) {
-      return Translation2d.kZero;
+      return Translation2d.ZERO;
     }
 
     return desiredFieldVelocity;

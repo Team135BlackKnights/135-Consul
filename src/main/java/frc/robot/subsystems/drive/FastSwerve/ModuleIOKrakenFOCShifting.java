@@ -91,7 +91,7 @@ public class ModuleIOKrakenFOCShifting implements ModuleIO {
 					turnAbsoluteEncoder = new CANcoder(
 							DriveConstants.kFrontLeftAbsEncoderPort, DriveConstants.driveCanBus);
 				}
-				shifter = new DoubleSolenoid(DriveConstants.rioCanBusId, PneumaticsModuleType.REV_PH, DriveConstants.kFrontLeftShifterForward,
+				shifter = new DoubleSolenoid(DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH, DriveConstants.kFrontLeftShifterForward,
 						DriveConstants.kFrontLeftShifterReverse);
 				driveName = "FrontLeftDrive";
 				turnName = "FrontLeftTurn";
@@ -111,7 +111,7 @@ public class ModuleIOKrakenFOCShifting implements ModuleIO {
 					turnAbsoluteEncoder = new CANcoder(
 							DriveConstants.kFrontRightAbsEncoderPort, DriveConstants.driveCanBus);
 				}
-				shifter = new DoubleSolenoid(DriveConstants.rioCanBusId, PneumaticsModuleType.REV_PH, DriveConstants.kFrontRightShifterForward,
+				shifter = new DoubleSolenoid(DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH, DriveConstants.kFrontRightShifterForward,
 						DriveConstants.kFrontRightShifterReverse);
 				driveName = "FrontRightDrive";
 				turnName = "FrontRightTurn";
@@ -131,7 +131,7 @@ public class ModuleIOKrakenFOCShifting implements ModuleIO {
 					turnAbsoluteEncoder = new CANcoder(
 							DriveConstants.kBackLeftAbsEncoderPort, DriveConstants.driveCanBus);
 				}
-				shifter = new DoubleSolenoid(DriveConstants.rioCanBusId, PneumaticsModuleType.REV_PH, DriveConstants.kBackLeftShifterForward,
+				shifter = new DoubleSolenoid(DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH, DriveConstants.kBackLeftShifterForward,
 						DriveConstants.kBackLeftShifterReverse);
 				driveName = "BackLeftDrive";
 				turnName = "BackLeftTurn";
@@ -151,7 +151,7 @@ public class ModuleIOKrakenFOCShifting implements ModuleIO {
 					turnAbsoluteEncoder = new CANcoder(
 							DriveConstants.kBackRightAbsEncoderPort, DriveConstants.driveCanBus);
 				}
-				shifter = new DoubleSolenoid(DriveConstants.rioCanBusId, PneumaticsModuleType.REV_PH, DriveConstants.kBackRightShifterForward,
+				shifter = new DoubleSolenoid(DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH, DriveConstants.kBackRightShifterForward,
 						DriveConstants.kBackRightShifterReverse);
 				driveName = "BackRightDrive";
 				turnName = "BackRightTurn";

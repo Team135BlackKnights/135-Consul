@@ -31,7 +31,7 @@ public class TimeUtil {
 	 * @return
 	 */
 	public static double getLogTimeSeconds() {
-		return Logger.getTimestamp() / 1_000_000.0;
+		return Logger.getTimestamp() / 1_000_000_000.0;
 	}
 
 	/**
@@ -40,6 +40,6 @@ public class TimeUtil {
 	 * @return
 	 */
 	public static double getRealTimeSeconds() {
-		return Logger.getTimestamp() / 1_000_000.0;
+		return org.wpilib.system.RobotController.getMonotonicTime() / 1_000_000_000.0;
 	}
 }

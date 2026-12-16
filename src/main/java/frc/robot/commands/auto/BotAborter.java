@@ -24,7 +24,7 @@ import frc.robot.utils.vision.VisionConstants.AITargets;
 
 import java.util.List;
 import java.util.ArrayList;
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 @SuppressWarnings("unused")
 public class BotAborter extends Command {
 	final DrivetrainS drive;

@@ -9,7 +9,6 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Subsystem;
 import frc.robot.subsystems.SubsystemChecker.SystemStatus;
@@ -183,7 +182,7 @@ public interface DrivetrainS extends Subsystem {
 	default void periodic() {
 		robotField.setRobotPose(getPose());
 
-		SmartDashboard.putData(robotField);
+		org.wpilib.telemetry.Telemetry.log("SmartDashboard/Field", robotField);
 	}
 	default void changeDeadband(double amps){}
 

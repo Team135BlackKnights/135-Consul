@@ -15,7 +15,7 @@ import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import com.ctre.phoenix6.hardware.ParentDevice;
 
 import org.wpilib.math.linalg.Matrix;
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
@@ -28,7 +28,7 @@ import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.math.util.Units;
-import org.wpilib.driverstation.Alert;
+import org.wpilib.util.Alert;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.system.Timer;
 import org.wpilib.command2.Command;
@@ -116,7 +116,7 @@ public class Vision extends SubsystemChecker {
 
 		for (int i = 0; i < io.length; i++) {
 			inputs[i] = new VisionIOInputsAutoLogged();
-			disconnectedAlerts[i] = new Alert("", Alert.Level.HIGH);
+			disconnectedAlerts[i] = new Alert("cameraDisconnected" + i, "", Alert.Level.HIGH);
 			disconnectedTimers[i] = new Timer();
 			disconnectedTimers[i].start();
 
@@ -653,7 +653,7 @@ public class Vision extends SubsystemChecker {
 				if (classId == 0) {
 					objectPose = objectPoseFirst;
 					distanceMag = distanceMagOne;
-					if (!objectPose.getTranslation().equals(Translation3d.kZero))
+					if (!objectPose.getTranslation().equals(Translation3d.ZERO))
 						allTxTyObservations.put(AITargets.values()[classId].name(),
 								new TxTyObservation(AITargets.values()[classId].name(), cameraIndex, tx,
 										ty, distanceMag, timestamp, Optional.of(objectPose)));

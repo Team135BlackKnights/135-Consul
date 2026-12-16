@@ -1,6 +1,6 @@
 package frc.robot.utils.vision;
 
-import org.wpilib.vision.apriltag.AprilTagFieldLayout;
+import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.util.Units;
@@ -224,14 +224,14 @@ public static final boolean bumperDetection = false;
     NONE("2026-none");
 
     private final String name;
-    private volatile AprilTagFieldLayout layout;
+    private volatile Field layout;
     private volatile String layoutString;
 
     AprilTagLayoutType(String name) {
       this.name = name;
     }
 
-    public AprilTagFieldLayout getLayout() {
+    public Field getLayout() {
       if (layout == null) {
         synchronized (this) {
           if (layout == null) {
@@ -253,8 +253,15 @@ public static final boolean bumperDetection = false;
                           "apriltags",
                           fieldType.getJsonFolder(),
                           name + ".json");
-              layout = new AprilTagFieldLayout(p);
-              layoutString = Jsonb.instance().toJson(layout);
+              String original = java.nio.file.Files.readString(p);
+              var json = com.google.gson.JsonParser.parseString(original).getAsJsonObject();
+              if (json.has("field") && json.has("tags")) {
+                json.add("field-dimensions", json.remove("field"));
+                json.add("field-tags", json.remove("tags"));
+              }
+              var parsed = io.avaje.jsonb.Jsonb.instance().type(Field.class).fromJson(json.toString());
+              layoutString = original;
+              layout = parsed;
             } catch (IOException e) {
               throw new RuntimeException(e);
             }
