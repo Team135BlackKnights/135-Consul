@@ -1,49 +1,43 @@
 package frc.robot.commands.state_space;
 
-import org.wpilib.command2.Command;
-import org.wpilib.command2.InstantCommand;
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.state_space.Flywheel.FlywheelS;
 import frc.robot.utils.state_space.StateSpaceConstants;
 
-public class FlywheelC extends Command {
-	private final FlywheelS flywheelS;
-	private double flywheelSpeed;
-
-	public FlywheelC(FlywheelS flywheelS) {
-		this.flywheelS = flywheelS;
-		addRequirements(flywheelS);
-	}
+public class FlywheelC implements Command {
+	private final Set<Mechanism> requirements;
 
 	@Override
-	public void initialize() {
-		StateSpaceConstants.Controls.goto4000Button
-				.whileTrue(new InstantCommand(() -> {
-					flywheelSpeed = 4000;
-					flywheelS.setRPM(flywheelSpeed);
-				})).onFalse(new InstantCommand(() -> {
-					flywheelSpeed =0;
-					flywheelS.setRPM(flywheelSpeed);
-				}));
-	}
+	public String name() { return "FlywheelC"; }
 
 	@Override
-	public void execute() {
-		if (flywheelSpeed != 4000) {
-			if (RobotContainer.manipController
-					.getLeftTriggerAxis() > StateSpaceConstants.Controls.kDeadband) {
-				flywheelSpeed = RobotContainer.manipController.getLeftTriggerAxis()
-						* StateSpaceConstants.Flywheel.maxRPM;
-			} else {
-				flywheelSpeed = 0;
-			}
-			flywheelS.setRPM(flywheelSpeed);
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		while (true) {
+			update();
+			c.yield();
 		}
 	}
 
-	@Override
-	public void end(boolean interrupted) {}
+	private final FlywheelS flywheelS;
+
+	public FlywheelC(FlywheelS flywheelS) {
+		this.flywheelS = flywheelS;
+		requirements = Set.of(flywheelS);
+	}
+
+	private void update() {
+		double trigger = RobotContainer.operator.getLeftTriggerAxis();
+		flywheelS.setRPM(trigger > StateSpaceConstants.Controls.kDeadband
+				? trigger * StateSpaceConstants.Flywheel.maxRPM : 0);
+	}
 
 	@Override
-	public boolean isFinished() { return false; }
+	public void onExit() { flywheelS.setRPM(0); }
 }

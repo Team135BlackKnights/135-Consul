@@ -8,7 +8,7 @@ import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import com.ctre.phoenix6.hardware.ParentDevice;
 import com.ctre.phoenix6.hardware.TalonFX;
 
-import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import frc.robot.Constants.EncoderType;
 import frc.robot.subsystems.SubsystemChecker;
 import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIO;
@@ -29,8 +29,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -356,25 +355,23 @@ public class ElevatorS extends SubsystemChecker {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands
-				.sequence(run(() -> setState(createState(Units.feetToMeters(2))))
-						.withTimeout(2.0), runOnce(() -> {
+		var checks = Command.sequence(runRepeatedly(() -> setState(createState(Units.feetToMeters(2)))).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)), run(c -> {
 							if (getError() > Units.inchesToMeters(4)) {
 								addFault(
 										"[System Check] Elevator position off more than 4 inches. Set 2ft, got "
 												+ Units.metersToFeet(getDistance()),
 										false, true);
 							}
-						}), run(() -> setState(createState(Units.feetToMeters(0))))
-								.withTimeout(2.0),
-						runOnce(() -> {
+						}).named("Verify output"), runRepeatedly(() -> setState(createState(Units.feetToMeters(0)))).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+						run(c -> {
 							if (getError() > Units.inchesToMeters(4)) {
 								addFault(
 										"[System Check] Elevator position off more than 4 inches. Set 0ft, got "
 												+ Units.metersToFeet(getDistance()),
 										false, true);
 							}
-						}))
-				.until(() -> !getFaults().isEmpty());
+						}).named("Verify output"))
+				.until(() -> !getFaults().isEmpty()).named("Test " + getName());
+		return run(c -> c.await(checks)).whenExited(() -> setState(createState(getDistance()))).named("Check " + getName());
 	}
 }

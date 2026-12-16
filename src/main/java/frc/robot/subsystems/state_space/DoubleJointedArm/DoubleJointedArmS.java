@@ -16,8 +16,7 @@ import org.wpilib.math.util.Units;
 // DEPRECATED: import org.wpilib.Notifier;
 import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.EncoderType;
 // DEPRECATED: import frc.robot.DataHandler;
 import frc.robot.subsystems.SubsystemChecker;
@@ -307,6 +306,6 @@ public class DoubleJointedArmS extends SubsystemChecker {
 // DEPRECATED: 								false, true);
 // DEPRECATED: 					}
 // DEPRECATED: 				})).until(() -> !getFaults().isEmpty());
-		return Commands.none();
+		return Command.noRequirements(c -> {}).named("Do nothing");
 	}
 }

@@ -12,21 +12,14 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.trajectory.HolonomicTrajectory;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SequentialCommandGroup;
-import org.wpilib.command2.Subsystem;
-import frc.robot.Robot;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
 import frc.robot.utils.CompetitionFieldUtils.Simulation.drive.Swerve.SwerveDriveSimulation;
-import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.maths.GeometryConvertor;
 
 import org.dyn4j.dynamics.Force;
 import org.dyn4j.geometry.Vector2;
 
-import com.pathplanner.lib.commands.FollowPathCommand;
-import com.pathplanner.lib.path.PathPlannerPath;
-import com.pathplanner.lib.util.DriveFeedforwards;
 
 /**
  *
@@ -45,7 +38,7 @@ import com.pathplanner.lib.util.DriveFeedforwards;
  * instead.
  */
 public class SimplifiedHolonomicDriveSimulation extends AbstractDriveTrainSimulation
-    implements Subsystem {
+    implements Mechanism {
   /**
    *
    *
@@ -209,17 +202,11 @@ public class SimplifiedHolonomicDriveSimulation extends AbstractDriveTrainSimula
             new TrapezoidProfile.Constraints(
                 profile.maxAngularVelocity, profile.maxAngularAcceleration));
     thetaController.enableContinuousInput(-Math.PI, Math.PI);
-    final SequentialCommandGroup commandGroup = new SequentialCommandGroup();
-    commandGroup.addCommands(Commands.runOnce(trajectoryTimer::start));
-    if (teleportToStartingPose)
-      commandGroup.addCommands(
-          Commands.runOnce(
-              () ->
-                  setSimulationWorldPose(
-                      new Pose2d(trajectory.start().pose.getTranslation(), startingRotation))));
-    commandGroup.addCommands(
-        Commands.run(
-            () -> {
+    return run(c -> {
+        trajectoryTimer.restart();
+        if (teleportToStartingPose)
+            setSimulationWorldPose(new Pose2d(trajectory.start().pose.getTranslation(), startingRotation));
+        while (!trajectoryTimer.hasElapsed(trajectory.duration())) {
               var currentPose = getSimulatedDriveTrainPose();
               var desiredState = trajectory.sampleAt(trajectoryTimer.get());
               var desiredHeading =
@@ -235,23 +222,13 @@ public class SimplifiedHolonomicDriveSimulation extends AbstractDriveTrainSimula
                       thetaController.calculate(
                           currentPose.getRotation().getRadians(), desiredHeading.getRadians()));
               this.runChassisSpeeds(desiredFieldVelocity, true);
-            }));
-    return commandGroup;
+              c.yield();
+        }
+    }).whenExited(() -> {
+        trajectoryTimer.stop();
+        runChassisSpeeds(new ChassisVelocities(), false);
+    }).named("Sim trajectory");
   }
-  private void setPathplannerChassisSpeeds(ChassisVelocities speeds, DriveFeedforwards feedforwards) {
-    runChassisSpeeds(speeds, true);}
-    @SuppressWarnings("unused")
-   private Command opponentRobotFollowPath(PathPlannerPath path) {
-        return new FollowPathCommand(
-                path,
-                this::getSimulatedDriveTrainPose,
-                this::getDriveTrainSimulatedChassisSpeedsRobotRelative,
-                this::setPathplannerChassisSpeeds,
-                DriveConstants.mainController,
-                DriveConstants.mainConfig,
-                () -> Robot.isRed,this
-        );
-    }
 @Override
 public Pose2d getObjectOnFieldPose2d() {
 	 return getSimulatedDriveTrainPose();

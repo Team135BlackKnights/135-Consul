@@ -15,8 +15,7 @@ import org.wpilib.math.system.LinearSystem;
 import org.wpilib.math.system.LinearSystemLoop;
 import org.wpilib.math.system.Models;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.EncoderType;
 import frc.robot.subsystems.SubsystemChecker;
 import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIO;
@@ -205,22 +204,21 @@ public class FlywheelS extends SubsystemChecker {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands
-				.sequence(run(() -> setRPM(4000)).withTimeout(1.5), runOnce(() -> {
+		var checks = Command.sequence(runRepeatedly(() -> setRPM(4000)).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1.5)), run(c -> {
 					if (getError() > 50) {
 						addFault(
 								"[System Check] Flywheel speed off more than 50. Set 4000, got "
 										+ getRPM(),
 								false, true);
 					}
-				}), run(() -> setRPM(6000)).withTimeout(1.5), runOnce(() -> {
+				}).named("Verify output"), runRepeatedly(() -> setRPM(6000)).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1.5)), run(c -> {
 					if (getError() > 100) {
 						addFault(
 								"[System Check] Flywheel speed off more than 100. Set 6000, got "
 										+ getRPM(),
 								false, true);
 					}
-				})).until(() -> !getFaults().isEmpty())
-				.andThen(runOnce(() -> setRPM(0)));
+				}).named("Verify output")).until(() -> !getFaults().isEmpty()).named("Test " + getName());
+		return run(c -> c.await(checks)).whenExited(() -> setRPM(0)).named("Check " + getName());
 	}
 }

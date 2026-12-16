@@ -1,37 +1,39 @@
 package frc.robot.commands.state_space;
 
-import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.InstantCommand;
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmS;
 import frc.robot.utils.state_space.StateSpaceConstants;
 
-public class SingleJointedArmC extends Command {
+public class SingleJointedArmC implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "SingleJointedArmC"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
 	private final SingleJointedArmS armS;
 	double armPos = 0;
 	public SingleJointedArmC(SingleJointedArmS armS) {
 		this.armS = armS;
-		addRequirements(armS);
+		requirements = Set.of(armS);
 	}
 
-	@Override
-	public void initialize() {
-		StateSpaceConstants.Controls.go45Button
-						.onTrue(new InstantCommand(() -> {
-							armPos = Units.degreesToRadians(45);
-							armS.setState(armS.createState(armPos));
-						}));
-		StateSpaceConstants.Controls.go0Button
-						.onTrue(new InstantCommand(() -> {
-							armPos = Units.degreesToRadians(0);
-							armS.setState(armS.createState(armPos));
-						}));
-	}
-
-	@Override
-	public void execute() {
-		double armSpeed = 0, desSpeed = -RobotContainer.manipController.getRightY();
+	private void update() {
+		double armSpeed = 0, desSpeed = -RobotContainer.operator.getRightY();
 		armPos = armS.getSetpoint();
 		if (Math.abs(desSpeed) > StateSpaceConstants.Controls.kArmDeadband) {
 			if (armPos >= StateSpaceConstants.SingleJointedArm.maxPosition && desSpeed > 0) {
@@ -53,8 +55,5 @@ public class SingleJointedArmC extends Command {
 	}
 
 	@Override
-	public void end(boolean interrupted) {}
-
-	@Override
-	public boolean isFinished() { return false; }
+	public void onExit() { armS.setState(armS.createState(armS.getSetpoint())); }
 }

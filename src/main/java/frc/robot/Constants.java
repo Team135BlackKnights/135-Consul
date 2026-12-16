@@ -33,21 +33,9 @@ public final class Constants {
 	public static FRCMatchState currentMatchState = FRCMatchState.DISABLED;
 	public static final boolean logFieldReferencePoses = false;
 	static {
-		// MUST BE "AT EVENT" TO REPLAY!
-		if (isCompetition) {
-			if (Robot.isReal()) {
-				currentMode = Mode.REAL;
-			} else {
-				currentMode = Mode.REPLAY;
-			}
-		} else {
-			if (Robot.isReal()) {
-				currentMode = Mode.REAL;
-			}
-			if (Robot.isSimulation()) {
-				currentMode = Mode.SIM;
-			}
-		}
+		currentMode = Robot.isReal() ? Mode.REAL
+				: ("REPLAY".equals(System.getProperty("simMode")) || System.getenv("AKIT_LOG_PATH") != null
+						? Mode.REPLAY : Mode.SIM);
 	}
 
 	/**
@@ -125,8 +113,6 @@ public final class Constants {
 		//Placeholder!
 			public static final Transform3d CoralDistanceFromCenter = new Transform3d(0,0, 0, new Rotation3d(0,0,0));
 
-		
-		
 	}
 
 	/**

@@ -11,7 +11,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import org.wpilib.simulation.SingleJointedArmSim;
 import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
-import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import frc.robot.Constants.EncoderType;
 import frc.robot.subsystems.SubsystemChecker;
 import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIO;
@@ -33,8 +33,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -364,26 +363,25 @@ public class SingleJointedArmS extends SubsystemChecker {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands.sequence(
-				run(() -> setState(createState(Units.degreesToRadians(45))))
-						.withTimeout(2.0),
-				runOnce(() -> {
+		var checks = Command.sequence(
+				runRepeatedly(() -> setState(createState(Units.degreesToRadians(45)))).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+				run(c -> {
 					if (getError() > Units.degreesToRadians(5)) {
 						addFault(
 								"[System Check] Arm angle off more than 5 degrees. Set 45, got "
 										+ Units.radiansToDegrees(getDistance()),
 								false, true);
 					}
-				}), run(() -> setState(createState(Units.degreesToRadians(0))))
-						.withTimeout(2.0),
-				runOnce(() -> {
+				}).named("Verify output"), runRepeatedly(() -> setState(createState(Units.degreesToRadians(0)))).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+				run(c -> {
 					if (getError() > Units.degreesToRadians(5)) {
 						addFault(
 								"[System Check] Arm angle off more than 5 degrees. Set 0, got "
 										+ Units.radiansToDegrees(getDistance()),
 								false, true);
 					}
-				})).until(() -> !getFaults().isEmpty());
+				}).named("Verify output")).until(() -> !getFaults().isEmpty()).named("Test " + getName());
+		return run(c -> c.await(checks)).whenExited(() -> setState(createState(getDistance()))).named("Check " + getName());
 	}
 
 	@Override

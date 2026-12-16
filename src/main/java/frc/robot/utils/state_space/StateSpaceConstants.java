@@ -2,15 +2,12 @@ package frc.robot.utils.state_space;
 
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.button.JoystickButton;
 import frc.robot.Constants.EncoderType;
 import frc.robot.Constants;
-import frc.robot.RobotContainer;
 import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.drive.DriveConstants.MotorVendor;
 import frc.robot.utils.LoggableTunedNumber;
 import frc.robot.utils.MotorConstantContainer;
-
 
 import com.ctre.phoenix6.CANBus;
 
@@ -24,15 +21,7 @@ public class StateSpaceConstants {
 		 */
 		public static double kDeadband = 0.1, kArmDeadband = 0.1,
 				armMoveSpeed = .01, elevatorMoveSpeed = 1;
-		public static JoystickButton goto4000Button = new JoystickButton(
-				RobotContainer.manipController, 5), //left bumper
-				go45Button = new JoystickButton(RobotContainer.manipController, 1), //a
-				go0Button = new JoystickButton(RobotContainer.manipController, 2), //b
-				go2ftButton = new JoystickButton(RobotContainer.manipController, 3), //x
-				go0ftButton = new JoystickButton(RobotContainer.manipController, 4); //y
-// DEPRECATED: 		public static POVButton gotoUpRight = new POVButton(
-// DEPRECATED: 				RobotContainer.manipController, 45), //upRight
-// DEPRECATED: 				gotoUpLeft = new POVButton(RobotContainer.manipController, 315);
+
 	}
 
 	public class Flywheel {
