@@ -9,8 +9,8 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Subsystem;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
 import frc.robot.subsystems.SubsystemChecker.SystemStatus;
 import frc.robot.subsystems.drive.FastSwerve.Swerve.ModuleLimits;
 import frc.robot.subsystems.drive.FastSwerve.Swerve.TxTyObservation;
@@ -23,10 +23,14 @@ import com.pathplanner.lib.util.DriveFeedforwards;
 
 import java.util.HashMap;
 
-public interface DrivetrainS extends Subsystem {
+public interface DrivetrainS extends Mechanism {
+	// Heading assists can run alongside driver translation, but never alongside each other.
+	Mechanism headingFeedback = new Mechanism() {
+		@Override public String getName() { return "Heading feedback"; }
+	};
 	/**
 	 * Make the chassis go at a set speed
-	 * 
+	 *
 	 * @param speeds the speed to set it to
 	 */
 	public static Field2d robotField = new Field2d();
@@ -48,14 +52,14 @@ public interface DrivetrainS extends Subsystem {
 	ChassisVelocities getFieldChassisVelocities();
 	/**
 	 * Reset the drivetrain's odometry to a particular pose
-	 * 
+	 *
 	 * @param pose the pose to set it to
 	 */
 	void resetPose(Pose2d pose);
 
 	/**
 	 * Apply a particular vision measurement to the drivetrain
-	 * 
+	 *
 	 * @param pose       the pose returned by the vision estimate
 	 * @param timestamp  the timestamp of the pose
 	 * @param estStdDevs the estimated std dev (pose's difference from the mean
@@ -120,7 +124,7 @@ public interface DrivetrainS extends Subsystem {
 
 	/**
 	 * Checks gyros/accelerometers to check if a sudden movement has occured.
-	 * 
+	 *
 	 * @return if a collision is detected
 	 */
 	boolean isCollisionDetected();
@@ -148,7 +152,7 @@ public interface DrivetrainS extends Subsystem {
 	/**
 	 * Create a position wrapper which contains the positions, and the
 	 * timestamps.
-	 * 
+	 *
 	 * @param <T>       The type of position, MechanumWheelPositions or
 	 *                  SwerveModulePositions[] or tank's.
 	 * @param positions with both a timestamp and position.
@@ -178,7 +182,6 @@ public interface DrivetrainS extends Subsystem {
 	default ModuleLimits getModuleLimits() {
 		return null;
 	}
-	@Override
 	default void periodic() {
 		robotField.setRobotPose(getPose());
 

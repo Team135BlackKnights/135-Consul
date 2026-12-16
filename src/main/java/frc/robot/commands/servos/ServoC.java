@@ -1,20 +1,38 @@
 package frc.robot.commands.servos;
-import org.wpilib.command2.Command;
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Command;
 import org.wpilib.networktables.NetworkTableInstance;
 import frc.robot.subsystems.servos.ServoS;
 import frc.robot.utils.servos.ServoConstantContainer.ServoNames;
-public class ServoC extends Command{
+public class ServoC implements Command{
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "ServoC"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
 	private ServoS servoS;
 	public ServoC(ServoS servoS){
 		this.servoS = servoS;
-		addRequirements(this.servoS);
+		requirements = Set.of(this.servoS);
 	}
-	@Override
-	public void initialize(){
+	private void reset(){
 
 	}
-	@Override
-	public void execute(){
+	private void update(){
 
 		//servoS.setServoDegrees(-110, ServoNames.leftServo);
 		//servoS.setServoDegrees(45, ServoNames.rightServo);
@@ -23,10 +41,8 @@ public class ServoC extends Command{
 		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("current pos RIGHT").setDouble(servoS.getServoDegrees(ServoNames.rightServo));
 	}
 	@Override
-	public void end(boolean interrupted){
+	public void onExit(){
 
 	}
-	@Override
-	public boolean isFinished() { return false; }
 
 }

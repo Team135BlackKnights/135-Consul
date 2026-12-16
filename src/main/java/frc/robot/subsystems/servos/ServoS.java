@@ -14,8 +14,7 @@ import java.util.HashMap;
 
 import com.ctre.phoenix6.hardware.ParentDevice;
 
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import org.wpilib.networktables.NetworkTableInstance;
 
 public class ServoS extends SubsystemChecker {
@@ -96,28 +95,29 @@ public class ServoS extends SubsystemChecker {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands.sequence(run(() -> {
+		var checks = Command.sequence(runRepeatedly(() -> {
 			setServoDegrees(45, ServoNames.leftServo);
 			setServoDegrees(-60, ServoNames.rightServo);
-		}).withTimeout(1),runOnce(() ->{
+		}).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1)),run(c -> {
 			if (Math.abs(getServoDegrees(ServoNames.leftServo)-45) > 10){
 				addFault("[System Check] Angle position off greater than 10 degrees for left servo. Wanted 45, got " + getServoDegrees(ServoNames.leftServo), false,true);
 			}
 			if (Math.abs(getServoDegrees(ServoNames.rightServo)+60) > 10){
 				addFault("[System Check] Angle position off greater than 10 degrees for right servo. Wanted 60, got " + getServoDegrees(ServoNames.rightServo), false,true);
 			}
-		}),run(() -> {
+		}).named("Verify output"),runRepeatedly(() -> {
 			setServoDegrees(0, ServoNames.leftServo);
 			setServoDegrees(0, ServoNames.rightServo);
-		}).withTimeout(1),runOnce(() ->{
+		}).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1)),run(c -> {
 			if (Math.abs(getServoDegrees(ServoNames.leftServo)) > 10){
 				addFault("[System Check] Angle position off greater than 10 degrees for left servo. Wanted 0, got " + getServoDegrees(ServoNames.leftServo), false,true);
 			}
 			if (Math.abs(getServoDegrees(ServoNames.rightServo)) > 10){
 				addFault("[System Check] Angle position off greater than 10 degrees for right servo. Wanted 0, got " + getServoDegrees(ServoNames.rightServo), false,true);
 			}
-		}));
-	 }
+		}).named("Verify output")).named("Test " + getName());
+		return run(c -> c.await(checks)).whenExited(() -> { setServoDegrees(0, ServoNames.leftServo); setServoDegrees(0, ServoNames.rightServo); }).named("Check " + getName());
+	}
 
 	@Override
 	public double getCurrent() { return 0; } //negligible current draw

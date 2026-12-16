@@ -3,7 +3,8 @@
 // the WPILib BSD license file in the root directory of this project.
 package frc.robot;
 
-import frc.robot.Constants.Mode;
+import frc.robot.utils.drive.PathPlannerAdapter;
+import org.wpilib.command3.button.CommandNiDsXboxController;
 import frc.robot.commands.FeedForwardCharacterization;
 import frc.robot.commands.StaticCharacterization;
 import frc.robot.commands.drive.DrivetrainC;
@@ -44,49 +45,34 @@ import frc.robot.utils.drive.Sensors.GyroIOSim;
 
 import com.ctre.phoenix6.hardware.ParentDevice;
 import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.commands.PathfindingCommand;
 import com.pathplanner.lib.pathfinding.Pathfinding;
 import com.pathplanner.lib.util.PPLibTelemetry;
 
-
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 
-import com.pathplanner.lib.config.PIDConstants;
-import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
-import com.pathplanner.lib.util.FileVersionException;
 
 import org.wpilib.util.Pair;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.DifferentialDriveKinematics;
 import org.wpilib.math.kinematics.MecanumDriveKinematics;
 import org.wpilib.driverstation.*;
 import org.wpilib.system.Filesystem;
 import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.InstantCommand;
-import org.wpilib.command2.button.JoystickButton;
-import org.wpilib.driverstation.NiDsXboxController;
-import org.wpilib.command2.button.Trigger;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Trigger;
 import frc.robot.Constants.TuningConstants;
-
 
 import frc.robot.subsystems.drive.FastSwerve.Swerve.ModuleLimits;
 
@@ -109,68 +95,23 @@ public class RobotContainer {
 	public static DrivetrainS drivetrainS;
 	public static final ServoS servoS = new ServoS();
 	public static LocalADStarAK pathFinder = new LocalADStarAK();
-	private final LoggedNetworkChooser<Command> autoChooser;
+	final Map<String, Command> autos = new java.util.LinkedHashMap<>();
     private final Command motionWarmup;
     public void cancelWarmup() {
-        if (motionWarmup.isScheduled()) motionWarmup.cancel();
+        Scheduler.getDefault().cancel(motionWarmup);
     }
 	public static final LoggableTunedNumber humanPlayerWaitTime = new LoggableTunedNumber(
 			"AutoToggles/HumanPlayerWaitTime", .425, TuningConstants.isTuningMacros);
 	// [Map<String,>,]
 	public static TouchboardAutoFactory touchboardAutoFactory;
-	public static NiDsXboxController driveController = new NiDsXboxController(0);
-	public static NiDsXboxController manipController = new NiDsXboxController(1);
-	public static DriverStationHID dsHIDHandler = new DriverStationHID(2);
-	public static NiDsXboxController testingController = new NiDsXboxController(5);
+	public static final CommandNiDsXboxController driver = new CommandNiDsXboxController(0);
+	public static final CommandNiDsXboxController operator = new CommandNiDsXboxController(1);
+	private static final CommandNiDsXboxController tester = new CommandNiDsXboxController(5);
+	public static final DriverStationHID dsHIDHandler = new DriverStationHID(2);
 	public static Optional<Rotation2d> angleOverrider = Optional.empty();
 	public static double angularSpeed = 0;
 	public static double xSpeed = 0;
 	public static double ySpeed = 0;
-	@AutoLogOutput(key = "SuperStructure/ScorePosition")
-	static JoystickButton xButtonDrive = new JoystickButton(driveController, 3),
-			yButtonDrive = new JoystickButton(driveController, 4), // used for Aim/Drive to pose
-			bButtonDrive = new JoystickButton(driveController, 2),
-			bButtonManip = new JoystickButton(manipController, 2),
-			aButtonDrive = new JoystickButton(driveController, 1),
-			aButtonManip = new JoystickButton(manipController, 1),
-			xButtonManip = new JoystickButton(manipController, 3),
-			yButtonManip = new JoystickButton(manipController, 4),
-			aButtonTest = new JoystickButton(testingController, 1),
-			bButtonTest = new JoystickButton(testingController, 2),
-			xButtonTest = new JoystickButton(testingController, 3),
-			yButtonTest = new JoystickButton(testingController, 4),
-			leftBumperTest = new JoystickButton(testingController, 5),
-			rightBumperTest = new JoystickButton(testingController, 6),
-			selectButtonTest = new JoystickButton(testingController, 7),
-			selectButtonManip = new JoystickButton(manipController, 7),
-			startButtonTest = new JoystickButton(testingController, 8),
-			startButtonDrive = new JoystickButton(driveController, 8),
-			startButtonManip = new JoystickButton(manipController, 8),
-			leftBumperManip = new JoystickButton(manipController, 5),
-			leftBumperDrive = new JoystickButton(driveController, 5),
-			rightBumperManip = new JoystickButton(manipController, 6),
-			rightBumperDrive = new JoystickButton(driveController, 6),
-			leftStickDrive = new JoystickButton(driveController, 9),
-			rightStickDrive = new JoystickButton(driveController, 10);
-	static Trigger driverPOVRight = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.RIGHT);
-	static Trigger testDPadUp = new Trigger(() -> testingController.getHID().getPOV() == POVDirection.UP);
-	static Trigger testDPadDown = new Trigger(() -> testingController.getHID().getPOV() == POVDirection.DOWN);
-	static Trigger manipRightTrigger = new Trigger(
-			() -> (manipController.getRightTriggerAxis() > .25 && manipController.getRightTriggerAxis() < .75));
-	static Trigger manipRightTriggerFull = new Trigger(() -> (manipController.getRightTriggerAxis() > .75));
-	static Trigger driveRightTrigger = new Trigger(
-			() -> (driveController.getRightTriggerAxis() > .25 && driveController.getRightTriggerAxis() < .75));
-	static Trigger driveRightTriggerFull = new Trigger(() -> (driveController.getRightTriggerAxis() > .75));
-	static Trigger manipLeftTrigger = new Trigger(
-			() -> (manipController.getLeftTriggerAxis() > .25 && manipController.getLeftTriggerAxis() < .75));
-	static Trigger manipLeftTriggerFull = new Trigger(() -> (manipController.getLeftTriggerAxis() > .75));
-	static Trigger manipPOVUp = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.UP);
-	static Trigger driverPOVUp = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.UP);
-	static Trigger driverPOVDown = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.DOWN);
-	static Trigger driverPOVLeft = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.LEFT);
-	static Trigger manipPOVRight = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.RIGHT);
-	static Trigger manipPOVDown = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.DOWN);
-	static Trigger manipPOVLeft = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.LEFT);
 	static Trigger BranchOneScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch1Button());
 	static Trigger BranchTwoScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch2Button());
 	static Trigger BranchThreeScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch3Button());
@@ -211,7 +152,7 @@ public class RobotContainer {
 	public static boolean miloMad = false;
 	// Simulation
 	public static Rebuilt2026FieldSimulation fieldSimulation = null;
-	public static Command currentAuto, lastAuto = null;
+	private Command lastAuto;
 	public static Map<String, Pair<Pose2d, Pose2d>> autoPaths = new HashMap<>();
 	public static String closestChoreoPath = ""; // auto updates from Pathfinder, DON'T TOUCH!
 	public static boolean grabbingAlgae = false; // auto updates from Pathfinder, DON'T TOUCH!
@@ -576,7 +517,7 @@ public class RobotContainer {
 		}
 
 		drivetrainS.resetPose(GeomUtil.apply(startingPose, false));
-		drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS));
+
 		Pathfinding.setPathfinder(pathFinder);
 		// algaeScorer.setDefaultCommand(new AlgaeScorerC(algaeScorer));
 		// superStructureNotifier = new Notifier(superStructure::periodic);
@@ -585,7 +526,7 @@ public class RobotContainer {
 
 		// Make sure to watch your flipped poses. Our custom DriveToPose and all of
 		// those do NOT auto flip for red.
-		// PathPlanner 2027 SystemCore alpha-3 only accepts Choreo trajectory format
+		// The pinned PathPlanner release only accepts Choreo trajectory format
 		// version 1. Keep the 2026 v2/v3 trajectories in deploy for later conversion,
 		// but do not load them until a compatible Choreo/PathPlanner release exists.
 		// precalculateAllStartAndEndChoreos();
@@ -594,110 +535,29 @@ public class RobotContainer {
 			PPLibTelemetry.enableCompetitionMode();
 		}
 
-		motionWarmup = com.pathplanner.lib.commands.FollowPathCommand.warmupCommand()
-                .andThen(new PathfindingCommand(
-				new Pose2d(15.0, 4.0, Rotation2d.k180deg),
-				new PathConstraints(8, 11, 4, 4),
-				() -> new Pose2d(1.5, 4, Rotation2d.ZERO),
-				ChassisVelocities::new,
-				(speeds, feedforwards) -> {
-				},
-				new PPHolonomicDriveController(
-						new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
-				DriveConstants.mainConfig))
-				.andThen(Commands.print("[PathPlanner] PathfindingCommand finished warmup"))
-				.ignoringDisable(true)
-				.finallyDo(() -> RobotContainer.field.getObject("target pose")
-						.setPose(new Pose2d(-50, -50, new Rotation2d())));
-        if (!org.wpilib.driverstation.RobotState.isEnabled()) CommandScheduler.getInstance().schedule(motionWarmup);
-		/*
-		 * if (!superStructure.leds.gifFound(ImageStates.Error)) {
-		 * Logger.recordOutput("LEDS/Main",
-		 * "No images found for " + ImageStates.Error.name());
-		 * }
-		 */
+		motionWarmup = PathPlannerAdapter.warmup();
+		if (org.wpilib.driverstation.RobotState.isDisabled()) Scheduler.getDefault().schedule(motionWarmup);
 
 		if (!AutoBuilder.isConfigured()) {
 			throw new RuntimeException(
-					"AutoBuilder was not configured before attempting to build an auto chooser");
+					"AutoBuilder must be configured before registering autonomous modes");
 		}
 		// Avoid scanning legacy .auto files that reference unsupported 2026 Choreo
-		// trajectories. Feature branches can add compatible autos to this chooser.
-		autoChooser = new LoggedNetworkChooser<>("Auto Routine");
-		addAutoOption(true, "DynamicPathing",
-				Commands.defer(() -> PosePlotterUtil.getAuto(), Set.of(drivetrainS)));
-		if (drivetrainS instanceof Swerve) {
-			Command orientBeforeData = ((Swerve) drivetrainS).orientModules(Swerve.getCircleOrientations());
-			addAutoOption(false, "Wheel Radius Characterization",
-					orientBeforeData
-							.andThen(new WheelRadiusCharacterization(drivetrainS,
-									WheelRadiusCharacterization.Direction.CLOCKWISE))
-							.withName("DRIVE wheel radius characterization"));
-		} else {
-			addAutoOption(false, "Wheel Radius Characterization",
-					new WheelRadiusCharacterization(drivetrainS,
-							WheelRadiusCharacterization.Direction.CLOCKWISE)
-							.withName("DRIVE wheel radius characterization"));
+		// trajectories. Register compatible files here with addPathAuto(file).
+		autos.put("DynamicPathing", drivetrainS.run(c -> c.await(PosePlotterUtil.getAuto()))
+				.whenExited(drivetrainS::stopModules).named("DynamicPathing"));
+		Command wheel = new WheelRadiusCharacterization(drivetrainS, WheelRadiusCharacterization.Direction.CLOCKWISE);
+		if (drivetrainS instanceof Swerve swerve) {
+			wheel = swerve.orientModules(Swerve.getCircleOrientations()).andThen(wheel).named("DRIVE wheel radius characterization");
 		}
-		addAutoOption(false, "Drive Static Characterization",
+		autos.put("Wheel Radius Characterization", wheel);
+		addCharacterization("Drive Static Characterization",
 				new StaticCharacterization(drivetrainS, drivetrainS::runCharacterization,
-						drivetrainS::getCharacterizationVelocity)
-						.finallyDo(drivetrainS::endCharacterization)
-						.withName("Drive Static Characterization"));
-		addAutoOption(false, "Drive FeedForward Characterization",
+						drivetrainS::getCharacterizationVelocity), drivetrainS::endCharacterization);
+		addCharacterization("Drive FeedForward Characterization",
 				new FeedForwardCharacterization(drivetrainS, drivetrainS::runCharacterization,
-						drivetrainS::getCharacterizationVelocity, () -> false) // NEVER automatically end. MUST disable
-																				// to end.
-						.finallyDo(drivetrainS::endCharacterization)
-						.withName("Drive FeedForward Characterization"));
+						drivetrainS::getCharacterizationVelocity, () -> false), drivetrainS::endCharacterization);
 		org.wpilib.tunable.Tunables.publish("SmartDashboard/Field", field);
-		// Store the last known value of autoChooser.get()
-
-		new Thread(() -> {
-			while (true) {
-				try {
-					// Get the current value from autoChooser
-					Command currentAutoValue = autoChooser.get();
-
-					// Check if the value has changed
-					if (currentAutoValue != null) {
-						if (!currentAutoValue.equals(lastAuto)) {
-							// Update the last known value
-							lastAuto = currentAutoValue;
-							// Run your logic
-							try {
-								currentAuto = currentAutoValue;
-								List<Pose2d> poses = List.of();
-                                if (currentAutoValue instanceof com.pathplanner.lib.commands.PathPlannerAuto) {
-                                    var paths = com.pathplanner.lib.commands.PathPlannerAuto
-                                            .getPathGroupFromAutoFile(currentAutoValue.getName());
-                                    poses = paths.stream().flatMap(path -> path.getPathPoses().stream()).toList();
-                                    if (!paths.isEmpty()) preview = new Preview(currentAutoValue, paths.get(0));
-                                }
-                                Logger.recordOutput("RobotState/autoPath", poses.toArray(Pose2d[]::new));
-                                field.getObject("path").setPoses(poses);
-                            } catch (Exception e) {
-								System.err.println("NO FOUND PATH FOR DESIRED AUTO!! Dyanmic?");
-								field.getObject("path").setPoses(
-										new Pose2d[] { new Pose2d(-50, -50, new Rotation2d()),
-												new Pose2d(-50.2, -50, new Rotation2d())
-										});
-							}
-						}
-					}
-
-					// Sleep for a short duration to prevent excessive CPU usage
-					Thread.sleep(250); // Adjust the interval as necessary
-				} catch (InterruptedException e) {
-					Thread.currentThread().interrupt();
-					System.err.println("Polling thread interrupted");
-					break;
-				}
-			}
-		}).start();
-
-		// Configure the trigger bindings
-		configureBindings();
 		addNTCommands();
 	}
 
@@ -705,149 +565,83 @@ public class RobotContainer {
 		// Some condition that should decide if we want to override rotation
 		return angleOverrider;
 	}
-	private void configureBindings() {
-		xButtonDrive
-				.and(aButtonTest.or(bButtonTest).or(xButtonTest).or(yButtonTest)
-						.negate())
-				.onTrue(new InstantCommand(() -> {
-					System.out.println("Zeroing Gyro");
-					drivetrainS.zeroHeading();
-					// drivetrainS.resetPose(GeomUtil.apply(startingPose.get(), false));
-				}));
-
-		startButtonDrive
-				.onTrue(new InstantCommand(() -> DriveConstants.autoAvoidance = !DriveConstants.autoAvoidance));
-		// aButtonDrive.whileTrue(superStructure.setGoalCommand(Goal.ONE_METER));
-		aButtonDrive.whileTrue(
-				Commands.defer(() -> PathFinder.goToPose(GeomUtil.apply(new Pose2d(8,3.5,Rotation2d.fromDegrees(-45)),false),() -> DriveConstants.pathConstraints, drivetrainS, false, 2, .5, .05),
-						Set.of(drivetrainS))); //3.5,4
-		bButtonDrive.whileTrue(PathFinder.goToAutoPilotPose(pathFinder,
-				new frc.robot.utils.autopilot.APTarget(GeomUtil.apply(new Pose2d(8, 3.5, Rotation2d.fromDegrees(-45)), false)),
-				drivetrainS, () -> DriveConstants.pathConstraints, 1, .02));
-		/*
-		 * yButtonDrive.whileTrue(superStructure.updateMacroAlgaeGrab(()
-		 * ->false).andThen(Commands.defer(superStructure.scoreAt(xboxPosition, true,
-		 * new PathConstraints(pathFollowingMaxLinearSpeed.get(),
-		 * pathFollowingMaxAcceleration.get(), pathFollowingMaxAngularSpeed.get(),
-		 * pathFollowingMaxAngularAcceleration.get()),
-		 * pathFollowingToleranceBeforeCustom.get(),
-		 * pathFollowingToleranceDuringExactLineUp.get(),scoreMinimumSpeed.get()),
-		 * Set.of(drivetrainS) )));
-		 */
-		// These are examples of the go to line command
-
-		/*leftBumperDrive.whileTrue(PathFinder.goToLine(drivetrainS,
-				() -> Robot.isRed ? FieldConstants.CoralStation.redLeftTopFace.getTranslation()
-						: FieldConstants.CoralStation.blueLeftTopFace.getTranslation(),
-				() -> Robot.isRed ? FieldConstants.CoralStation.redLeftBottomFace.getTranslation()
-						: FieldConstants.CoralStation.blueLeftBottomFace.getTranslation(),
-				1.5,
-				.125,
-				999,
-				() -> Robot.isRed ? FieldConstants.CoralStation.redLeftCenterFace.getRotation()
-						: FieldConstants.CoralStation.blueLeftCenterFace.getRotation(),
-				() -> DriveConstants.pathConstraints, () -> Robot.isRed ? "redLeft" : "blueLeft"));
-
-		rightBumperDrive.whileTrue(PathFinder.goToLine(drivetrainS,
-				() -> Robot.isRed ? FieldConstants.CoralStation.redRightTopFace.getTranslation()
-						: FieldConstants.CoralStation.blueRightTopFace.getTranslation(),
-				() -> Robot.isRed ? FieldConstants.CoralStation.redRightBottomFace.getTranslation()
-						: FieldConstants.CoralStation.blueRightBottomFace.getTranslation(),
-				1.5,
-				.125,
-				999,
-				() -> Robot.isRed ? FieldConstants.CoralStation.redRightCenterFace.getRotation()
-						: FieldConstants.CoralStation.blueRightCenterFace.getRotation(),
-				() -> DriveConstants.pathConstraints, () -> Robot.isRed ? "redRight" : "blueRight"));*/
-		driverPOVRight.onTrue(
-				Commands.either(
-						Commands.runOnce(() -> {
-							((Swerve) drivetrainS).setCurrentModuleLimits(
-									new ModuleLimits(normalSpeeds.maxDriveVelocity(), 99,
-											normalSpeeds.maxSteeringVelocity()));
-							((Swerve) drivetrainS).setCurrentLimit(
-									999);
-							miloMad = true;
-						}),
-						Commands.runOnce(() -> {
-							((Swerve) drivetrainS).setCurrentModuleLimits(
-									normalSpeeds);
-							((Swerve) drivetrainS).setCurrentLimit(
-									65);
-							miloMad = false;
-						}), () -> !miloMad));
-
-		leftStickDrive.onTrue(drivetrainS.orientModules(Swerve.getXOrientations()));
-		// rightStickDrive.whileTrue(new OrchestraC("rocky"));
-		// VisionConstants.Controls.autoIntake
-		// .whileTrue(new AimToAprilTag(drivetrainS, visionS, 18,
-		// ApproachDirection.FRONT, true));
-
-		// Button Board Controls
-
-		if (Constants.currentMode == Mode.SIM) {
-			/*testDPadUp.onTrue(new InstantCommand(() -> {
-			  try {
-			  System.out.println("Creating Algae");
-			  fieldSimulation.addGamePiece(new
-			  Reefscape2025FieldObjects.AlgaeBallOnManipulator(
-			  frc.robot.utils.maths.TimeUtil.getLogTimeSeconds(), 999,
-			  fieldSimulation.getMainDriveSimulation().getPose3d()));
-			  } catch (Exception e) {
-			  System.out.println("Failed to Create Algae");
-			  }
-			  }));
-			  testDPadDown.onTrue(new InstantCommand(() -> {
-			  try {
-			  System.out.println("Creating Coral");
-			  fieldSimulation.addGamePiece(new
-			  Reefscape2025FieldObjects.ReefscapeCoralOnManipulator());
-			  // superStructure.setCoralGamepieceState(CoralGamepieceState.HOPPER_STAGED);
-			  } catch (Exception e) {
-			  System.out.println("Failed to Create Algae");
-			  }
-			  }));*/
+	void configureBindings() {
+		drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS));
+		driver.x().and(tester.a().or(tester.b()).or(tester.x()).or(tester.y()).negate())
+				.onTrue(drivetrainS.run(c -> drivetrainS.zeroHeading()).named("Zero gyro"));
+		driver.start().onTrue(Command.noRequirements(c -> {
+			if (org.wpilib.driverstation.RobotState.isTeleopEnabled())
+				DriveConstants.autoAvoidance = !DriveConstants.autoAvoidance;
+		}).named("Toggle avoidance"));
+		driver.a().whileTrue(drivetrainS.run(c -> c.await(PathFinder.goToPose(
+				alignmentTarget(), () -> DriveConstants.pathConstraints, drivetrainS, false, 2, .5, .05)))
+				.named("Pathfind and align"));
+		driver.b().whileTrue(drivetrainS.run(c -> c.await(PathFinder.goToAutoPilotPose(pathFinder,
+				new frc.robot.utils.autopilot.APTarget(alignmentTarget()), drivetrainS, () -> DriveConstants.pathConstraints, 1, .02)))
+				.named("AutoPilot alignment"));
+		if (drivetrainS instanceof Swerve swerve) {
+			driver.leftStick().onTrue(swerve.orientModules(Swerve.getXOrientations()));
+			driver.getHID().povRight().onTrue(swerve.run(c -> {
+				miloMad = !miloMad;
+				swerve.setCurrentModuleLimits(miloMad
+						? new ModuleLimits(normalSpeeds.maxDriveVelocity(), 99, normalSpeeds.maxSteeringVelocity())
+						: normalSpeeds);
+				swerve.setCurrentLimit(miloMad ? 999 : 65);
+			}).named("Toggle module limits"));
 		}
 	}
-	// Interface for command factories
-	public interface CommandFactory {
-		Command generate();
+
+	private Pose2d alignmentTarget() {
+		return GeomUtil.apply(new Pose2d(8, 3.5, Rotation2d.fromDegrees(-45)), false);
+	}
+	private void addCharacterization(String name, Command command, Runnable cleanup) {
+		autos.put(name, Command.requiring(command.requirements()).executing(c -> c.await(command))
+				.whenExited(cleanup).named(name));
 	}
 
-	/**
-	 * Use this to pass the autonomous command to the main {@link Robot} class.
-	 *
-	 * @return the command to run in autonomous
-	 */
-	private record Preview(Command command, PathPlannerPath first) {}
-    private volatile Preview preview;
-
-    public PathPlannerPath firstSimulationPath(Command selected) throws Exception {
-        Preview loaded = preview;
-        if (loaded != null && loaded.command() == selected) return loaded.first();
-        return com.pathplanner.lib.commands.PathPlannerAuto.getPathGroupFromAutoFile(selected.getName()).get(0);
-    }
-
-    public Command getAutonomousCommand() {
-		// An example command will be run in autonomous
-		return autoChooser.get();
+	void clearPreview() {
+		lastAuto = null;
+		field.getObject("path").setPoses(List.of());
+		Logger.recordOutput("RobotState/autoPath", new Pose2d[0]);
 	}
 
-	private final java.util.Map<Command, String> autoNames = new java.util.IdentityHashMap<>();
+	private final Map<Command, String> pathFiles = new java.util.IdentityHashMap<>();
+	private PathPlannerPath firstPath;
 
-	private void addAutoOption(boolean isDefault, String name, Command command) {
-		autoNames.put(command, name);
-		if (isDefault) autoChooser.addDefault(name, command);
-		else autoChooser.add(name, command);
+	public void addPathAuto(String file) {
+		Command command = PathPlannerAdapter.auto(file, drivetrainS);
+		pathFiles.put(command, file);
+		autos.put(file, command);
 	}
 
-	public String getAutoName() {
-		return autoNames.get(autoChooser.get());
+	boolean isPathAuto(Command command) { return pathFiles.containsKey(command); }
+
+	void preview(Command command) {
+		if (lastAuto == command) return;
+		lastAuto = command;
+		firstPath = null;
+		List<Pose2d> poses = List.of();
+		if (isPathAuto(command)) {
+			try {
+				var paths = com.pathplanner.lib.commands.PathPlannerAuto.getPathGroupFromAutoFile(pathFiles.get(command));
+				if (!paths.isEmpty()) firstPath = paths.getFirst();
+				poses = paths.stream().flatMap(path -> path.getPathPoses().stream()).toList();
+			} catch (Exception e) {
+				DriverStationErrors.reportWarning("Cannot preview " + command.name() + ": " + e.getMessage(), false);
+			}
+		}
+		Logger.recordOutput("RobotState/autoPath", poses.toArray(Pose2d[]::new));
+		field.getObject("path").setPoses(poses);
+	}
+
+	PathPlannerPath firstSimulationPath(Command command) {
+		preview(command);
+		return firstPath;
 	}
 
 	/**
 	 * For SIMULATION ONLY, return the estimated current draw of the robot.
-	 * 
+	 *
 	 * @return Current in amps.
 	 */
 	public static double[] getCurrentDraw() {
@@ -861,18 +655,18 @@ public class RobotContainer {
 		for (SubsystemChecker subsystem : getAllSubsystems()) {
 			subsystem.setupSystemCheck();
 		}
-		org.wpilib.tunable.Tunables.publish("SmartDashboard/SystemStatus/AllSystemsCheck", allSystemsCheck());
+		SubsystemChecker.publishCheck("SystemStatus/AllSystemsCheck", allSystemsCheck());
 	}
 
 	/**
 	 * RUN EACH system's test command. Does NOT run any checks on vision.
-	 * 
+	 *
 	 * @return a command with all of them in a sequence.
 	 */
 	public static Command allSystemsCheck() {
-		return Commands.sequence(
+		return Command.sequence(
 				drivetrainS.getRunnableSystemCheckCommand(),
-				servoS.getSystemCheckCommand());
+				servoS.getSystemCheckCommand()).named("All systems check");
 
 	}
 
@@ -897,7 +691,7 @@ public class RobotContainer {
 
 	/**
 	 * Checks EACH system's status (DOES NOT RUN THE TESTS)
-	 * 
+	 *
 	 * @return true if ALL systems were good.
 	 */
 	public static boolean allSystemsOK() {
