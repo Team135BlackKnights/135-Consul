@@ -35,6 +35,7 @@ public class MapleMotorSim {
      * @param configs the configuration for this motor
      */
     public MapleMotorSim(SimMotorConfigs configs) {
+        frc.robot.utils.SimValidation.positive("integrated motor inertia", configs.loadMOI.baseUnitMagnitude());
         this.configs = configs;
         this.state = new SimMotorState(Radians.zero(), RadiansPerSecond.zero());
         this.controller = (mechanismAngle, mechanismVelocity, encoderAngle, encoderVelocity) -> Volts.of(0);

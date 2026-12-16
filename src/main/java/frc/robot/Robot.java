@@ -397,6 +397,8 @@ private void generateAuto() {
 	 */
 	@Override
 	public void autonomousInit() {
+        long initStart = System.nanoTime();
+        m_robotContainer.cancelWarmup();
 		// make sure we are on the correct side
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
@@ -411,7 +413,9 @@ private void generateAuto() {
 			}
 		}
 
-		m_autonomousCommand = m_robotContainer.getAutonomousCommand();
+		long selectionStart = System.nanoTime();
+        m_autonomousCommand = m_robotContainer.getAutonomousCommand();
+        LoopProfile.phase("AutoSelection", selectionStart);
 		// schedule the autonomous command (example)
 		if (m_autonomousCommand != null) {
 			/*
@@ -464,8 +468,11 @@ private void generateAuto() {
 			}
 			matchHasEnded = false;
 			System.out.println("Scheduling Auto: " + m_autonomousCommand.getName());
-			CommandScheduler.getInstance().schedule(m_autonomousCommand);
-		}
+			long scheduleStart = System.nanoTime();
+            CommandScheduler.getInstance().schedule(m_autonomousCommand);
+            LoopProfile.phase("AutoSchedule", scheduleStart);
+        }
+        LoopProfile.phase("AutoInit", initStart);
 	}
 
 	/** This function is called periodically during autonomous. */
@@ -476,6 +483,7 @@ private void generateAuto() {
 
 	@Override
 	public void teleopInit() {
+        m_robotContainer.cancelWarmup();
 		// make sure we are on the correct side
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
@@ -556,6 +564,7 @@ private void generateAuto() {
 
 	@Override
 	public void utilityInit() {
+        m_robotContainer.cancelWarmup();
 		Constants.currentMatchState = FRCMatchState.TESTINIT;
 		Elastic.selectTab("Testing");
 		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
