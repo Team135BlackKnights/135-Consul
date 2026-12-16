@@ -13,15 +13,12 @@ import org.littletonrobotics.junction.Logger;
 import com.ctre.phoenix6.hardware.ParentDevice;
 import com.ctre.phoenix6.hardware.TalonFX;
 
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.filter.Debouncer.DebounceType;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.trajectory.TrapezoidProfile.State;
-import org.wpilib.driverstation.DriverStation;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants;
 import frc.robot.Constants.FRCMatchState;
 import frc.robot.Constants.TuningConstants;
@@ -266,20 +263,19 @@ public class DynamicElevator extends SubsystemChecker {
 
     public Command homingSequence() {
         if (io instanceof DynamicElevatorIOSim) {
-            return Commands.runOnce(() -> {
+            return run(c -> {
                 homedPosition = inputs.positionRad;
                 homed = true;
                 ((DynamicElevatorIOSim)io).setState(0, 0);
-            });
+            }).named("Zero elevator");
         }
         if (Constants.currentMatchState == FRCMatchState.AUTO || Constants.currentMatchState == FRCMatchState.AUTOINIT || Constants.currentMatchState == FRCMatchState.DISABLED){
-            return Commands.runOnce(() -> {
+            return run(c -> {
                 homedPosition = inputs.positionRad;
                 homed = true;
-            });
+            }).named("Zero elevator");
         }
-        return Commands.startRun(
-                () -> {
+        return run(c -> {
                     //io.setCurrentLimit(100);
                     stopProfile = true;
                     homed = false;
@@ -288,58 +284,52 @@ public class DynamicElevator extends SubsystemChecker {
                     Logger.recordOutput("DynamicElevator/Homing/Zeroing", true);
                     Logger.recordOutput("DynamicElevator/Homing/CanZero", false);
 
-                },
-                () -> {
+                do {
                     io.runVolts(homingVolts.get());
                     if (hasGoneAboveMinSpeed){
                         homed = homeDebouncer.calculate(Math.abs(inputs.velocityRadPerSec) <= homingVelocityThresh.get());
                     }else{
                         if (Math.abs(inputs.velocityRadPerSec) > homingVelocityThresh.get()){
-                            hasGoneAboveMinSpeed = true;
-                            Logger.recordOutput("DynamicElevator/Homing/CanZero", true);
+            hasGoneAboveMinSpeed = true;
+            Logger.recordOutput("DynamicElevator/Homing/CanZero", true);
                         }
                         if (Math.abs(inputs.torqueCurrentAmps) > 80){
-                            //force home
-                            homed = true;
+            //force home
+            homed = true;
                         }
                     }
 
-                })
-                .until(() -> homed)
-                .andThen(
-                        () -> {
-                            Logger.recordOutput("DynamicElevator/Homing/Zeroing", true);
-                            homedPosition = inputs.positionRad;
-                            homed = true;
-                        })
-                .finallyDo(
-                        () -> {
-                            io.setCurrentLimit(AdvancedMechanismConstants.DynamicElevator.currentLimit);
-                            stopProfile = false;
-                        });
+                    if (!homed) c.yield();
+                } while (!homed);
+                homedPosition = inputs.positionRad;
+        }).whenExited(() -> {
+            io.runVolts(0);
+            Logger.recordOutput("DynamicElevator/Homing/Zeroing", false);
+            io.setCurrentLimit(AdvancedMechanismConstants.DynamicElevator.currentLimit);
+            stopProfile = false;
+        }).named("Home elevator");
     }
 
     public Command staticCharacterization() {
         final StaticCharacterizationState state = new StaticCharacterizationState();
         Timer timer = new Timer();
-        return Commands.startRun(
-                () -> {
+        return run(c -> {
                     stopProfile = true;
                     timer.restart();
-                },
-                () -> {
+                do {
                     state.characterizationOutput = outputRampRate.get() * timer.get();
                     io.runOpenLoop(state.characterizationOutput);
                     Logger.recordOutput(
-                            "DynamicElevator/StaticCharacterizationOutput", state.characterizationOutput);
-                })
-                .until(() -> inputs.velocityRadPerSec >= staticCharacterizationVelocityThresh.get())
-                .finallyDo(
-                        () -> {
-                            stopProfile = false;
-                            timer.stop();
-                            Logger.recordOutput("DynamicElevator/CharacterizationOutput", state.characterizationOutput);
-                        });
+            "DynamicElevator/StaticCharacterizationOutput", state.characterizationOutput);
+                    if (inputs.velocityRadPerSec >= staticCharacterizationVelocityThresh.get()) break;
+                    c.yield();
+                } while (true);
+        }).whenExited(() -> {
+            io.runOpenLoop(0);
+            stopProfile = false;
+            timer.stop();
+            Logger.recordOutput("DynamicElevator/CharacterizationOutput", state.characterizationOutput);
+        }).named("Characterize elevator");
     }
 
     /** Get position of elevator in meters with 0 at home */
@@ -362,9 +352,8 @@ public class DynamicElevator extends SubsystemChecker {
 
     @Override
     protected Command systemCheckCommand() {
-        return //Commands.deadline(
-            Commands
-                .sequence(run(() -> setGoal(ElevatorGoalState.ONE_METER)).withTimeout(1.5), runOnce(() -> {
+        var checks = Command.sequence(
+                runRepeatedly(() -> setGoal(ElevatorGoalState.ONE_METER)).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1.5)), run(c -> {
                     if (getError() > AdvancedMechanismConstants.DynamicElevator.elevatorSelfCheckMarginOfError) {
                         addFault(
                                 "[System Check] Elevator did not reach position on time. Set one meter at "
@@ -372,7 +361,7 @@ public class DynamicElevator extends SubsystemChecker {
                                         + Double.toString(getPositionMeters()),
                                 false, true);
                     }
-                }), run(() -> setGoal(ElevatorGoalState.L3)).withTimeout(1.5), runOnce(() -> {
+                }).named("Verify output"), runRepeatedly(() -> setGoal(ElevatorGoalState.L3)).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(1.5)), run(c -> {
                     if (getError() > AdvancedMechanismConstants.DynamicElevator.elevatorSelfCheckMarginOfError) {
                         addFault(
                                 "[System Check] Elevator did not reach position on time. Set L3 level at "
@@ -380,10 +369,9 @@ public class DynamicElevator extends SubsystemChecker {
                                         + Double.toString(getPositionMeters()),
                                 false, true);
                     }
-                })).until(() -> !getFaults().isEmpty())
-                .andThen(runOnce(() -> setGoal(ElevatorGoalState.L1_L2_GROUND)));
-               // RobotContainer.superStructure.setGoalCommand(Goal.TUNING_CHECKING));
-    }
+                }).named("Verify output")).until(() -> !getFaults().isEmpty()).named("Test " + getName());
+		return run(c -> c.await(checks)).whenExited(() -> setGoal(ElevatorGoalState.L1_L2_GROUND)).named("Check " + getName());
+	}
 
     @Override
     public List<ParentDevice> getOrchestraDevices() {

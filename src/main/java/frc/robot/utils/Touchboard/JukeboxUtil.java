@@ -4,7 +4,6 @@
 
 package frc.robot.utils.Touchboard;
 
-
 import java.util.ArrayList;
 
 import com.ctre.phoenix6.Orchestra;
@@ -15,16 +14,16 @@ import org.wpilib.networktables.BooleanSubscriber;
 import org.wpilib.networktables.NetworkTable;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringSubscriber;
-import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command3.Mechanism;
 
-public class JukeboxUtil extends SubsystemBase {
+public class JukeboxUtil implements Mechanism {
   /** Creates a new JukeboxUtil. */
 
   private Orchestra mOrchestra = new Orchestra();
 
   final BooleanSubscriber newFileSubscriber;
   final BooleanPublisher newFilePublisher;
-  
+
   final BooleanSubscriber stopSubscriber;
   final BooleanPublisher stopPublisher;
 
@@ -36,7 +35,7 @@ public class JukeboxUtil extends SubsystemBase {
 
   final BooleanSubscriber restartSubscriber;
   final BooleanPublisher restartPublisher;
-  
+
   final BooleanSubscriber musicIsFinishedSubscriber;
   final BooleanPublisher musicIsFinishedPublisher;
 
@@ -48,6 +47,7 @@ public class JukeboxUtil extends SubsystemBase {
   final StringSubscriber currentMusicFileSubscriber;
 
   public JukeboxUtil() {
+    getRegisteredScheduler().addPeriodic(this::periodic);
     NetworkTableInstance inst = NetworkTableInstance.getDefault();
     NetworkTable datatable = inst.getTable("touchboard");
 
@@ -67,18 +67,15 @@ public class JukeboxUtil extends SubsystemBase {
 
     restartPublisher =  datatable.getBooleanTopic("restartMusic").publish();
     restartSubscriber = datatable.getBooleanTopic("restartMusic").subscribe(false);
-    
+
     musicIsFinishedPublisher = datatable.getBooleanTopic("musicIsFinished").publish();
     musicIsFinishedSubscriber = datatable.getBooleanTopic("musicIsFinished").subscribe(false);
 
     nextSongPublisher =  datatable.getBooleanTopic("goToNextSong").publish();
     nextSongSubscriber = datatable.getBooleanTopic("goToNextSong").subscribe(false);
 
-
-
   }
 
- 
   public void addTalon(ParentDevice newMotor){
     devices.add(newMotor);
   }
@@ -90,7 +87,6 @@ public class JukeboxUtil extends SubsystemBase {
     }
   }
 
-  @Override
   public void periodic() {
 
     if(newFileSubscriber.get()){
@@ -98,7 +94,7 @@ public class JukeboxUtil extends SubsystemBase {
       setupOrchestra(); //doing it after load allows for proper track distribution.
       mOrchestra.play();
       musicIsFinishedPublisher.set(false);
-      
+
       newFilePublisher.set(false);
       System.out.println("fileLoaded");
       System.out.println(currentMusicFileSubscriber.get());

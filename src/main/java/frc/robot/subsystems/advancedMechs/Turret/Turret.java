@@ -8,8 +8,7 @@ import frc.robot.utils.maths.TimeUtil;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.*;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -84,13 +83,14 @@ public final class Turret extends Mechanism {
     public Goal goal() { return goal; }
 
     public Command home() {
-        return Commands.startEnd(() -> {
+        return run(c -> {
             stop();
             goal = Goal.HOME;
             azimuth.home();
             hood.home();
-        }, this::stop, this).until(() -> azimuth.state() == Axis.State.FAULT || hood.state() == Axis.State.FAULT
+            c.waitUntil(() -> azimuth.state() == Axis.State.FAULT || hood.state() == Axis.State.FAULT
                 || (azimuth.homed() && hood.homed()));
+        }).whenExited(this::stop).named("Home " + getName());
     }
 
     public Command trackTarget(Supplier<Pose2d> robot, Supplier<ChassisVelocities> speeds,
@@ -104,12 +104,13 @@ public final class Turret extends Mechanism {
     }
 
     public Command trackSolution(Supplier<Optional<ShotCalculator.Solution>> supplier, boolean feedWhenReady) {
-        return Commands.startEnd(() -> {
+        return run(c -> {
             stop();
             simPose = null;
             solution = supplier;
             goal = feedWhenReady ? Goal.FEED : Goal.TRACK;
-        }, this::stop, this);
+            c.park();
+        }).whenExited(this::stop).named("Track target");
     }
 
     public void stop() {

@@ -3,7 +3,9 @@
 // the WPILib BSD license file in the root directory of this project.
 package frc.robot;
 
-import java.lang.reflect.Field;
+import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.opmode.OpMode;
+import org.wpilib.command3.SchedulerEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,7 +13,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 import org.littletonrobotics.junction.LogFileUtil;
-import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
@@ -20,7 +22,6 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.CANBus.CANBusStatus;
 import com.ctre.phoenix6.SignalLogger;
-import com.pathplanner.lib.commands.PathPlannerAuto;
 import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.FlippingUtil;
@@ -29,17 +30,14 @@ import org.wpilib.math.util.MathSharedStore;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.trajectory.Trajectory;
 import org.wpilib.net.PortForwarder;
 import org.wpilib.driverstation.*;
-import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Threads;
 import frc.robot.utils.LoopProfile;
-import org.wpilib.system.Watchdog;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Subsystem;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Mechanism;
 import frc.robot.Constants.FRCMatchState;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.SubsystemChecker;
@@ -57,14 +55,14 @@ import frc.robot.utils.drive.DriveConstants.DriveTrainType;
 import frc.robot.utils.maths.TimeUtil;
 
 /*
-TODO: Setup TODOTree to go through the year-by-year updating checklist. 
+TODO: Setup TODOTree to go through the year-by-year updating checklist.
 
 Install TODOTree from here https://marketplace.visualstudio.com/items?itemName=Gruntfuggly.todo-tree
 Once installed, open settings (gear icon at the very bottom),
 click settings on the menu that appears, then click the sheet of paper icon
 by the WPILIB logo. Copy and paste the "TODOTreeSetup.txt" file into the settings.json
 file, and save. If the setup worked, the first line of this paragraph should be yellow.
-Once that is done, click on the TODOTree extension icon (the one with the tree) and finish 
+Once that is done, click on the TODOTree extension icon (the one with the tree) and finish
 everything labeled "YEARLYUPDATE" in the tree.
 */
 /**
@@ -74,10 +72,10 @@ everything labeled "YEARLYUPDATE" in the tree.
  * creating this project, you must also update the build.gradle file in the
  * project.
  */
-public class Robot extends LoggedRobot {
-	private Command m_autonomousCommand;
+public class Robot extends LoggedOpModeRobot {
+	public static final double defaultPeriodSecs = DEFAULT_PERIOD;
 	private static final double loopOverrunWarningTimeout = 0.05;
-	private RobotContainer m_robotContainer;
+	private final RobotContainer m_robotContainer;
 	public static boolean isRed;
 	private boolean isPracticeDSMode = false, loggerStarted = false, matchHasEnded = false;
 	public static double matchTime = 0;
@@ -88,8 +86,8 @@ public class Robot extends LoggedRobot {
 	public static Pose3d elevatorPose = new Pose3d();
 	public static Pose3d armPose = new Pose3d();
 	public static Pose3d algaePose = new Pose3d();
-	private boolean autoHasStarted = false, hasCalculatedAuto = false;
-	private String oldAutoString = "";
+	private boolean autoHasStarted;
+	private String oldAutoString;
 	private boolean oldIsRed = false;
 	/**
 	 * This function is run when the robot is first started up and should be used
@@ -97,14 +95,11 @@ public class Robot extends LoggedRobot {
 	 */
 	public Robot() {
 		// Grapple's CAN bridge is disabled until libgrapplefrc publishes a 2027 build.
-		PortForwarder.add(5800, "10.1.35.11", 5800);
-		PortForwarder.add(5800, "10.1.35.12", 5800);
-		if (!Constants.isCompetition) {
+		if (isReal()) {
+			PortForwarder.add(5800, "10.1.35.11", 5800);
+			PortForwarder.add(5800, "10.1.35.12", 5800);
 		}
-		// Instantiate our RobotContainer. This will perform all our button bindings,
-		// and put our
-		// autonomous chooser on the dashboard
-		Logger.recordMetadata("ProjectName", "The Chef"); // Set a metadata value
+
 		Logger.recordMetadata("TuningMode",
 				Boolean.toString(TuningConstants.isTuningPID));
 		Logger.recordMetadata("RuntimeType", getRuntimeType().toString());
@@ -124,7 +119,7 @@ public class Robot extends LoggedRobot {
 				Logger.recordMetadata("GitDirty", "All changes committed");
 				break;
 			case 1:
-				Logger.recordMetadata("GitDirty", "Uncomitted changes");
+				Logger.recordMetadata("GitDirty", "Uncommitted changes");
 				break;
 			default:
 				Logger.recordMetadata("GitDirty", "Unknown");
@@ -132,7 +127,7 @@ public class Robot extends LoggedRobot {
 		}
 		switch (Constants.currentMode) {
 			case REAL:
-				// Running on a real robot, log to a USB stick ("/U/logs")
+				// Use the Systemcore log location chosen by AdvantageKit.
 				Logger.addDataReceiver(new WPILOGWriter());
 				Logger.addDataReceiver(new NT4Publisher());
 				SignalLogger.enableAutoLogging(false);
@@ -157,14 +152,7 @@ public class Robot extends LoggedRobot {
 		}
 		Logger.addDataReceiver(new LogTimingReceiver());
 		Logger.start();
-		try {
-			Field watchdogField = IterativeRobotBase.class.getDeclaredField("m_watchdog");
-			watchdogField.setAccessible(true);
-			Watchdog watchdog = (Watchdog) watchdogField.get(this);
-			watchdog.setTimeout(loopOverrunWarningTimeout);
-		} catch (Exception e) {
-			DriverStationErrors.reportWarning("Failed to disable loop overrun warnings.", false);
-		}
+		setLoopOverrunWarningTimeout(loopOverrunWarningTimeout);
 		var mathShared = MathSharedStore.getMathShared();
 		MathSharedStore.setMathShared(
 				new MathShared() {
@@ -184,23 +172,31 @@ public class Robot extends LoggedRobot {
 				});
 		Map<String, Integer> commandCounts = new HashMap<>();
 		BiConsumer<Command, Boolean> logCommandFunction = (Command command, Boolean active) -> {
-			String name = command.getName();
+			String name = command.name();
 			int count = commandCounts.getOrDefault(name, 0) + (active ? 1 : -1);
 			commandCounts.put(name, count);
 			Logger.recordOutput(
 					"Commands/CommandsUnique/" + name + "_" + Integer.toHexString(command.hashCode()), active);
 			Logger.recordOutput("Commands/CommandsAll/" + name, count > 0);
 		};
-		CommandScheduler.getInstance()
-				.onCommandInitialize((Command command) -> logCommandFunction.accept(command, true));
-		CommandScheduler.getInstance()
-				.onCommandFinish((Command command) -> logCommandFunction.accept(command, false));
-		CommandScheduler.getInstance()
-				.onCommandInterrupt((Command command) -> logCommandFunction.accept(command, false));
+		Scheduler.getDefault().addEventListener(event -> {
+			switch (event) {
+				case SchedulerEvent.Scheduled e -> logCommandFunction.accept(e.command(), true);
+				case SchedulerEvent.Completed e -> logCommandFunction.accept(e.command(), false);
+				case SchedulerEvent.Canceled e -> logCommandFunction.accept(e.command(), false);
+				case SchedulerEvent.CompletedWithError e -> logCommandFunction.accept(e.command(), false);
+				default -> {}
+			}
+		});
 		loggerStarted = true;
 		m_robotContainer = new RobotContainer();
+		addOpMode(RobotMode.TELEOPERATED, "TeleOp", () -> new TeleOp());
+		m_robotContainer.autos.forEach((name, command) ->
+				addOpMode(RobotMode.AUTONOMOUS, name, () -> new Auto(command)));
+		addOpMode(RobotMode.UTILITY, "System checks", () -> new SystemChecks());
+		publishOpModes();
 		// DataHandler.startHandler();
-		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
+		for (Mechanism subsys : RobotContainer.getAllSubsystems()) {
 			if (subsys instanceof SubsystemChecker) {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
@@ -249,6 +245,7 @@ public class Robot extends LoggedRobot {
 		}, DriveConstants.maxTranslationalAcceleration,
 				DriveConstants.maxRotationalAcceleration);
 		Logger.recordOutput("MatchState", Constants.currentMatchState.name());
+		Logger.recordOutput("RobotState/OpMode", RobotState.getOpMode());
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
 				: false;
@@ -260,7 +257,7 @@ public class Robot extends LoggedRobot {
 		// robot's periodic
 		// block in order for anything in the Command-based framework to work.
 		long phase = System.nanoTime();
-        CommandScheduler.getInstance().run();
+        Scheduler.getDefault().run();
         phase = LoopProfile.phase("CommandScheduler", phase);
 		VirtualSubsystem.periodicAll();
         phase = LoopProfile.phase("VirtualSubsystems", phase);
@@ -311,13 +308,13 @@ public class Robot extends LoggedRobot {
 		} else {
 			Constants.currentMatchState = FRCMatchState.DISABLED;
 		}
-		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
+		for (Mechanism subsys : RobotContainer.getAllSubsystems()) {
 			if (subsys instanceof SubsystemChecker) {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
 		}
 	}
-private void generateAuto() {
+	private void generateAuto() {
 		String raw = PosePlotterUtil.getAutoString();
 		if (raw != null && (!raw.equals(oldAutoString) || isRed != oldIsRed)) {
 			oldAutoString = raw;
@@ -346,7 +343,7 @@ private void generateAuto() {
 				}
 
 				PosePlotterUtil.calculateAuto(plan, () -> RobotContainer.touchboardAutoFactory.build(plan));
-				hasCalculatedAuto = true;
+
 			} else {
 				System.out.println("[disabledPeriodic] No valid Touchboard plan JSON (keeping last auto).");
 			}
@@ -358,24 +355,17 @@ private void generateAuto() {
 				? MatchState.getAlliance().get() == Alliance.RED
 				: false;
 
-		if (!autoHasStarted) {
-			// generateAuto();
+		if (RobotContainer.touchboardAutoFactory != null && RobotState.isOpMode("DynamicPathing")) {
+			generateAuto();
+		} else if (!autoHasStarted) {
 			// reset to starting pose
 			RobotContainer.drivetrainS.resetPose(GeomUtil.apply(new Pose2d(4.398, 7.586, new Rotation2d()), false));
-			/*
-			 * if (RobotContainer.startingPoseCache != null) {
-			 * RobotContainer.drivetrainS.resetPose(RobotContainer.startingPoseCache);
-			 * if (Constants.currentMode == frc.robot.Constants.Mode.SIM) {
-			 * RobotContainer.fieldSimulation.getMainDriveSimulation()
-			 * .setSimulationWorldPose(RobotContainer.startingPoseCache);
-			 * }
-			 * }
-			 */
 
 		}
+		if (!RobotState.isOpMode("DynamicPathing")) oldAutoString = null;
 		oldIsRed = isRed;
 
-		if (loggerStarted && org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ShouldEndLog").getBoolean(false)) {
+		if (loggerStarted && Constants.currentMode != Constants.Mode.REPLAY && org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ShouldEndLog").getBoolean(false)) {
 			Logger.recordOutput("EndedProperly", true);
 			if (Constants.currentMode == Constants.Mode.REAL) {
 				SignalLogger.stop();
@@ -391,14 +381,47 @@ private void generateAuto() {
 		}
 	}
 
-	/**
-	 * This autonomous runs the autonomous command selected by your
-	 * {@link RobotContainer} class.
-	 */
-	@Override
-	public void autonomousInit() {
+	private final class TeleOp implements OpMode {
+		TeleOp() {
+			// Alpha 8 recreates the OpMode on disable while its selected scope can stay active.
+			if (RobotContainer.drivetrainS.getDefaultCommand() == null) m_robotContainer.configureBindings();
+		}
+
+		@Override public void start() { teleopInit(); }
+		@Override public void periodic() { teleopPeriodic(); }
+	}
+
+	private final class Auto implements OpMode {
+		private final Command command;
+		Auto(Command command) {
+			long start = System.nanoTime();
+			this.command = command;
+			LoopProfile.phase("AutoSelection", start);
+		}
+
+		@Override public void disabledPeriodic() { m_robotContainer.preview(command); }
+		@Override public void start() { autonomousInit(command); }
+		@Override public void periodic() { Constants.currentMatchState = FRCMatchState.AUTO; }
+		@Override public void end() {
+			Scheduler.getDefault().cancel(command);
+			frc.robot.utils.AutoTime.stop();
+		}
+	}
+
+	private final class SystemChecks implements OpMode {
+		@Override public void start() { utilityInit(); }
+		@Override public void periodic() { utilityPeriodic(); }
+		@Override public void end() {
+			for (var subsystem : RobotContainer.getAllSubsystems()) subsystem.allowFaultPolling(false);
+			Scheduler.getDefault().cancelAll();
+		}
+	}
+
+	@Override public void disabledExit() { m_robotContainer.cancelWarmup(); }
+
+	private void autonomousInit(Command autoCommand) {
         long initStart = System.nanoTime();
-        m_robotContainer.cancelWarmup();
+
 		// make sure we are on the correct side
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
@@ -407,22 +430,20 @@ private void generateAuto() {
 		frc.robot.utils.AutoTime.startAuto();
 		autoHasStarted = true;
 		Constants.currentMatchState = FRCMatchState.AUTOINIT;
-		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
+		for (Mechanism subsys : RobotContainer.getAllSubsystems()) {
 			if (subsys instanceof SubsystemChecker) {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
 		}
 
-		long selectionStart = System.nanoTime();
-        m_autonomousCommand = m_robotContainer.getAutonomousCommand();
-        LoopProfile.phase("AutoSelection", selectionStart);
-		// schedule the autonomous command (example)
-		if (m_autonomousCommand != null) {
+		if (autoCommand != null) {
 			if (Constants.currentMode == frc.robot.Constants.Mode.SIM) {
 				RobotContainer.fieldSimulation.resetField(true);
-				if (m_autonomousCommand instanceof PathPlannerAuto) try {
-                    PathPlannerPath path = m_robotContainer.firstSimulationPath(m_autonomousCommand);
-                    if (DriveConstants.driveType == DriveTrainType.TANK) {
+				if (m_robotContainer.isPathAuto(autoCommand)) {
+                    PathPlannerPath path = m_robotContainer.firstSimulationPath(autoCommand);
+                    if (path == null) {
+						DriverStationErrors.reportWarning("Missing simulation start pose", false);
+					} else if (DriveConstants.driveType == DriveTrainType.TANK || path.getIdealStartingState() == null) {
 						RobotContainer.fieldSimulation.getMainDriveSimulation()
 								.setSimulationWorldPose(path.getStartingDifferentialPose());
 					} else {
@@ -435,8 +456,6 @@ private void generateAuto() {
 														path.getPoint(0).position,
 														path.getIdealStartingState().rotation()));
 					}
-				} catch (Exception e) {
-
 				}
 				RobotContainer.fieldSimulation.getMainDriveSimulation()
 						.resetOdometryToActualRobotPose();
@@ -445,23 +464,16 @@ private void generateAuto() {
 
 			}
 			matchHasEnded = false;
-			System.out.println("Scheduling Auto: " + m_autonomousCommand.getName());
+			System.out.println("Scheduling Auto: " + autoCommand.name());
 			long scheduleStart = System.nanoTime();
-            CommandScheduler.getInstance().schedule(m_autonomousCommand);
+            Scheduler.getDefault().schedule(autoCommand);
             LoopProfile.phase("AutoSchedule", scheduleStart);
         }
         LoopProfile.phase("AutoInit", initStart);
 	}
 
-	/** This function is called periodically during autonomous. */
-	@Override
-	public void autonomousPeriodic() {
-		Constants.currentMatchState = FRCMatchState.AUTO;
-	}
+	private void teleopInit() {
 
-	@Override
-	public void teleopInit() {
-        m_robotContainer.cancelWarmup();
 		// make sure we are on the correct side
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
@@ -471,28 +483,17 @@ private void generateAuto() {
 		autoHasStarted = true;
 		Elastic.selectTab("Teleoperated");
 		Constants.currentMatchState = FRCMatchState.TELEOPINIT;
-		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
+		for (Mechanism subsys : RobotContainer.getAllSubsystems()) {
 			if (subsys instanceof SubsystemChecker) {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
 		}
-		RobotContainer.field.getObject("path").setPoses(java.util.List.of());
+		m_robotContainer.clearPreview();
 		RobotContainer.field.getObject("target pose")
 				.setPose(new Pose2d(-50, -50, new Rotation2d())); // the void
-		// This makes sure that the autonomous stops running when
-		// teleop starts running. If you want the autonomous to
-		// continue until interrupted by another command, remove
-		// this line or comment it out.
-		if (m_autonomousCommand != null) {
-			m_autonomousCommand.cancel();
-		}
 	}
 
-	/** This function is called periodically during operator control. */
-	@Override
-	public void teleopPeriodic() {
-		org.wpilib.tunable.Tunables.publish("SmartDashboard/" + m_autonomousCommand.getName(), m_autonomousCommand);
-
+	private void teleopPeriodic() {
 		/*
 		 * An FRC teleop period takes 2 minutes and 15 seconds (135 seconds). Endgame
 		 * occurs during the last 20 seconds.
@@ -540,25 +541,24 @@ private void generateAuto() {
 		 */
 	}
 
-	@Override
-	public void utilityInit() {
-        m_robotContainer.cancelWarmup();
+	private void utilityInit() {
+
 		Constants.currentMatchState = FRCMatchState.TESTINIT;
 		Elastic.selectTab("Testing");
-		for (Subsystem subsys : RobotContainer.getAllSubsystems()) {
+		for (Mechanism subsys : RobotContainer.getAllSubsystems()) {
 			if (subsys instanceof SubsystemChecker) {
 				((SubsystemChecker) subsys).allowFaultPolling(true);
 			}
 		}
 		// Cancels all running commands at the start of test mode.
-		CommandScheduler.getInstance().cancelAll();
-		// CommandScheduler.getInstance().schedule(RobotContainer.allSystemsCheck());
+		Scheduler.getDefault().cancelAll();
+		// Scheduler.getDefault().schedule(RobotContainer.allSystemsCheck());
 	}
 
 	/** This function is called periodically during test mode. */
-	@Override
-	public void utilityPeriodic() {
+	private void utilityPeriodic() {
 		Constants.currentMatchState = FRCMatchState.TEST;
+		if (Constants.currentMode != Constants.Mode.REAL) return;
 		long statusCalls = System.currentTimeMillis();
 		CANBusStatus rioCanBusStatus = rioCanBus.getStatus();
 		CANBusStatus driveCanBusStatus = DriveConstants.driveCanBus.getStatus();
@@ -616,9 +616,9 @@ private void generateAuto() {
 		}
 
 		private void runIfReady() {
-			if (TimeUtil.getRealTimeSeconds() > lastRunTimeSeconds + periodSeconds) {
+			if (TimeUtil.getLogTimeSeconds() > lastRunTimeSeconds + periodSeconds) {
 				callback.run();
-				lastRunTimeSeconds = TimeUtil.getRealTimeSeconds();
+				lastRunTimeSeconds = TimeUtil.getLogTimeSeconds();
 			}
 		}
 	}

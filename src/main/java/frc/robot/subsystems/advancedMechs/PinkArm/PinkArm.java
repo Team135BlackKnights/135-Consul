@@ -5,10 +5,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.Units;
-import org.wpilib.driverstation.DriverStation;
-import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.SubsystemChecker;
 import frc.robot.subsystems.advancedMechs.PinkArm.extension.ExtensionIO;
@@ -423,7 +420,7 @@ public class PinkArm extends SubsystemChecker {
 
     @Override
     protected Command systemCheckCommand() {
-        return Commands.none(); // This system is too mechanically complex for a simple system check command.
+        return Command.noRequirements(c -> {}).named("Do nothing"); // This system is too mechanically complex for a simple system check command.
                                 // Return a no-op.
     }
 }

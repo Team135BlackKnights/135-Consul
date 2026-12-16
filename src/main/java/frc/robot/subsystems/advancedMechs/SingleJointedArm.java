@@ -1,8 +1,7 @@
 package frc.robot.subsystems.advancedMechs;
 
 import frc.robot.subsystems.advancedMechs.axis.*;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import org.wpilib.driverstation.RobotState;
 
 public final class SingleJointedArm extends Mechanism {
@@ -17,21 +16,22 @@ public final class SingleJointedArm extends Mechanism {
     }
 
     public Command home() {
-        return Commands.startEnd(() -> {
+        return run(c -> {
             holding = false;
             arm.home();
-        }, arm::stop, this).until(() -> arm.state() != Axis.State.HOMING);
+            c.waitUntil(() -> arm.state() != Axis.State.HOMING);
+        }).whenExited(arm::stop).named("Home " + getName());
     }
 
     public Command moveTo(double radians) {
         if (!(radians >= arm.config.min() && radians <= arm.config.max())) throw new IllegalArgumentException("Outside arm range");
-        return Commands.runOnce(() -> {
+        return run(c -> {
             if (!arm.homed()) addFault("Arm requires calibration");
             else {
                 holding = true;
                 target = radians;
             }
-        }, this);
+        }).named("Move arm");
     }
 
     public boolean ready() { return holding && arm.atGoal(); }

@@ -1,8 +1,7 @@
 package frc.robot.subsystems.advancedMechs.axis;
 
 import java.util.*;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import com.ctre.phoenix6.hardware.ParentDevice;
 import frc.robot.subsystems.SubsystemChecker;
 
@@ -38,8 +37,8 @@ public abstract class Mechanism extends SubsystemChecker {
     public void setCurrentLimit(int amps) { devices.values().forEach(io -> io.currentLimit(amps)); }
 
     protected Command systemCheckCommand() {
-        return Commands.runOnce(() -> readings.forEach((key, in) -> {
+        return run(c -> readings.forEach((key, in) -> {
             if (!in.connected) addFault(getName() + "/" + key + " disconnected");
-        }), this);
+        })).named("Check " + getName());
     }
 }
