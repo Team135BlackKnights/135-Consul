@@ -171,7 +171,7 @@ public class Mecanum extends SubsystemChecker implements DrivetrainS {
 	}
 
 	@Override
-	public void periodic() {
+	protected void subsystemPeriodic() {
 		long timestampNs = System.nanoTime();
 		io.updateInputs(inputs);
 		Logger.processInputs("Mecanum", inputs);
@@ -210,10 +210,10 @@ public class Mecanum extends SubsystemChecker implements DrivetrainS {
 						characterizationVelocity, characterizationVelocity);
 				break;
 			case NORMAL:
-				io.setVelocity(nextMotorOutput.wheelSpeeds.frontLeft,
-						nextMotorOutput.wheelSpeeds.frontRight,
-						nextMotorOutput.wheelSpeeds.rearLeft,
-						nextMotorOutput.wheelSpeeds.rearRight,
+				io.setVelocity(nextMotorOutput.wheelSpeeds.frontLeft / WHEEL_RADIUS,
+						nextMotorOutput.wheelSpeeds.frontRight / WHEEL_RADIUS,
+						nextMotorOutput.wheelSpeeds.rearLeft / WHEEL_RADIUS,
+						nextMotorOutput.wheelSpeeds.rearRight / WHEEL_RADIUS,
 						nextMotorOutput.voltages[0], nextMotorOutput.voltages[1],
 						nextMotorOutput.voltages[2], nextMotorOutput.voltages[3]);
 				break;

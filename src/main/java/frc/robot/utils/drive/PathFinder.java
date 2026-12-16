@@ -33,18 +33,38 @@ import frc.robot.commands.drive.DriveToLine;
 import frc.robot.subsystems.drive.DrivetrainS;
 import java.lang.Double;
 public class PathFinder {
-	public static Command goToAutoPilotPose(LocalADStarAK adStar, APTarget target, DrivetrainS drive,
-			Supplier<PathConstraints> constraints, double beelineMeters, double tolerance) {
-		return new AutoPilotAlign(adStar, target, drive, 2).until(() -> {
-			return drive.getPose().getTranslation().getDistance(target.getReference().getTranslation()) < beelineMeters;
-		}).andThen(
-				new DriveAndAimToRotation(drive, target.getReference(), constraints, (Supplier<Double>)() -> tolerance)).until(
-						() -> drive.getPose().getTranslation()
-								.getDistance(target.getReference().getTranslation()) < tolerance);
-	}
+	public enum AlignmentFinish { APPROXIMATE, PRECISE, CONTINUE_THROUGH }
 
+    public static Command goToAutoPilotPoseNoHardLineup(LocalADStarAK planner, APTarget target,
+            DrivetrainS drive, Supplier<PathConstraints> constraints, double tolerance) {
+        return align(planner, target, drive, constraints, tolerance, tolerance, AlignmentFinish.APPROXIMATE, null);
+    }
 
-	/**
+    public static Command goToAutoPilotPose(LocalADStarAK planner, APTarget target, DrivetrainS drive,
+            Supplier<PathConstraints> constraints, double beelineMeters, double tolerance) {
+        return align(planner, target, drive, constraints, beelineMeters, tolerance, AlignmentFinish.PRECISE, null);
+    }
+
+    public static Command align(LocalADStarAK planner, APTarget target, DrivetrainS drive,
+            Supplier<PathConstraints> constraints, double beelineMeters, double tolerance,
+            AlignmentFinish finish, Command next) {
+        if (!(tolerance > 0 && Double.isFinite(tolerance))) throw new IllegalArgumentException("Invalid tolerance");
+        var approach = new AutoPilotAlign(planner, target, drive, 2);
+        return switch (finish) {
+            case APPROXIMATE -> approach.finishAt(tolerance, false, constraints);
+            case PRECISE -> approach.finishAt(Math.max(beelineMeters, tolerance), false, constraints)
+                    .andThen(new DriveAndAimToRotation(drive, target.getReference(), constraints, tolerance))
+                    .finallyDo(interrupted -> drive.stopModules());
+            case CONTINUE_THROUGH -> {
+                if (next == null || !next.getRequirements().contains(drive) || !(target.getVelocity() > 0))
+                    throw new IllegalArgumentException("A moving target and following drive command are required");
+                yield approach.finishAt(tolerance, true, constraints).andThen(next)
+                        .finallyDo(interrupted -> drive.stopModules());
+            }
+        };
+    }
+
+    /**
 	 * Goes to a given pose with the speed constraints, and will ALWAYS end
 	 * facing the given degree.
 	 * 

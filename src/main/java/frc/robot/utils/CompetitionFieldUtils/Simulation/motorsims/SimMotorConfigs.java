@@ -56,7 +56,8 @@ public final class SimMotorConfigs {
      */
     public SimMotorConfigs(DCMotor motor, double gearing, MomentOfInertia loadMOI, Voltage frictionVoltage) {
         this.motor = motor;
-        this.gearing = gearing;
+        this.gearing = frc.robot.utils.SimValidation.positive("motor gearing", gearing);
+        frc.robot.utils.SimValidation.positive("load inertia", loadMOI.baseUnitMagnitude());
         this.loadMOI = loadMOI;
         this.friction = NewtonMeters.of(motor.getTorque(motor.getCurrent(0, frictionVoltage.in(Volts))));
 
@@ -77,7 +78,7 @@ public final class SimMotorConfigs {
      * @return the voltage required for the motor to achieve the specified current and angular velocity
      */
     public Voltage calculateVoltage(Current current, AngularVelocity mechanismVelocity) {
-        return Volts.of(motor.getVoltage(current.in(Amps), mechanismVelocity.in(RadiansPerSecond) * gearing));
+        return Volts.of(motor.getVoltage(motor.getTorque(current.in(Amps)), mechanismVelocity.in(RadiansPerSecond) * gearing));
     }
 
     /**
