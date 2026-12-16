@@ -690,12 +690,16 @@ public class RobotContainer {
 							// Run your logic
 							try {
 								currentAuto = currentAutoValue;
-								Logger.recordOutput("RobotState/autoPath",
-										PathFinder.parseAutoToPose2dList(currentAutoValue.getName())
-												.toArray(Pose2d[]::new));
-								field.getObject("path")
-										.setPoses(PathFinder.parseAutoToPose2dList(currentAutoValue.getName()));
-							} catch (Exception e) {
+								List<Pose2d> poses = List.of();
+                                if (currentAutoValue instanceof com.pathplanner.lib.commands.PathPlannerAuto) {
+                                    var paths = com.pathplanner.lib.commands.PathPlannerAuto
+                                            .getPathGroupFromAutoFile(currentAutoValue.getName());
+                                    poses = paths.stream().flatMap(path -> path.getPathPoses().stream()).toList();
+                                    if (!paths.isEmpty()) preview = new Preview(currentAutoValue, paths.get(0));
+                                }
+                                Logger.recordOutput("RobotState/autoPath", poses.toArray(Pose2d[]::new));
+                                field.getObject("path").setPoses(poses);
+                            } catch (Exception e) {
 								System.err.println("NO FOUND PATH FOR DESIRED AUTO!! Dyanmic?");
 								field.getObject("path").setPoses(
 										new Pose2d[] { new Pose2d(-50, -50, new Rotation2d()),
@@ -871,7 +875,16 @@ public class RobotContainer {
 	 *
 	 * @return the command to run in autonomous
 	 */
-	public Command getAutonomousCommand() {
+	private record Preview(Command command, PathPlannerPath first) {}
+    private volatile Preview preview;
+
+    public PathPlannerPath firstSimulationPath(Command selected) throws Exception {
+        Preview loaded = preview;
+        if (loaded != null && loaded.command() == selected) return loaded.first();
+        return com.pathplanner.lib.commands.PathPlannerAuto.getPathGroupFromAutoFile(selected.getName()).get(0);
+    }
+
+    public Command getAutonomousCommand() {
 		// An example command will be run in autonomous
 		return autoChooser.get();
 	}
