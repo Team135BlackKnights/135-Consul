@@ -6,6 +6,54 @@ package frc.robot;
 import frc.robot.Constants.Mode;
 import frc.robot.commands.FeedForwardCharacterization;
 import frc.robot.commands.StaticCharacterization;
+import frc.robot.commands.state_space.DoubleJointedArmC;
+import frc.robot.commands.state_space.ElevatorC;
+import frc.robot.commands.state_space.SingleJointedArmC;
+import frc.robot.commands.state_space.FlywheelC;
+import frc.robot.subsystems.state_space.DoubleJointedArm.DoubleJointedArmIO;
+import frc.robot.subsystems.state_space.DoubleJointedArm.DoubleJointedArmIOSim;
+import frc.robot.subsystems.state_space.DoubleJointedArm.DoubleJointedArmIOTalon;
+import frc.robot.subsystems.state_space.DoubleJointedArm.DoubleJointedArmS;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ArmEncoder.DoubleJointedArmArmEncoderIO;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ArmEncoder.DoubleJointedArmArmEncoderIOCANCoder;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ArmEncoder.DoubleJointedArmArmEncoderIODutyCycle;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ArmEncoder.DoubleJointedArmArmEncoderIOThriftyAbsolute;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ElbowEncoder.DoubleJointedArmElbowEncoderIO;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ElbowEncoder.DoubleJointedArmElbowEncoderIOCANCoder;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ElbowEncoder.DoubleJointedArmElbowEncoderIODutyCycle;
+import frc.robot.subsystems.state_space.DoubleJointedArm.ElbowEncoder.DoubleJointedArmElbowEncoderIOThriftyAbsolute;
+import frc.robot.subsystems.state_space.Elevator.ElevatorIO;
+import frc.robot.subsystems.state_space.Elevator.ElevatorIOSim;
+import frc.robot.subsystems.state_space.Elevator.ElevatorIOSpark;
+import frc.robot.subsystems.state_space.Elevator.ElevatorIOTalon;
+import frc.robot.subsystems.state_space.Elevator.ElevatorS;
+import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIO;
+import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIOCANCoder;
+import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIODutyCycle;
+import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIOREVAbsolute;
+import frc.robot.subsystems.state_space.Elevator.Encoder.ElevatorEncoderIOThriftyAbsolute;
+import frc.robot.subsystems.state_space.Flywheel.FlywheelIO;
+import frc.robot.subsystems.state_space.Flywheel.FlywheelIOSim;
+import frc.robot.subsystems.state_space.Flywheel.FlywheelIOSpark;
+import frc.robot.subsystems.state_space.Flywheel.FlywheelIOTalon;
+import frc.robot.subsystems.state_space.Flywheel.FlywheelS;
+import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIO;
+import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIOCANCoder;
+import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIODutyCycle;
+import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIOREVAbsolute;
+import frc.robot.subsystems.state_space.Flywheel.Encoder.FlywheelEncoderIOThriftyAbsolute;
+import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmIO;
+import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmIOSim;
+import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmIOSpark;
+import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmIOTalon;
+import frc.robot.subsystems.state_space.SingleJointedArm.SingleJointedArmS;
+import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIO;
+import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIOCANCoder;
+import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIODutyCycle;
+import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIOREVAbsolute;
+import frc.robot.subsystems.state_space.SingleJointedArm.Encoder.SingleJointedArmEncoderIOThriftyAbsolute;
+import com.revrobotics.spark.SparkBase;
+import frc.robot.utils.state_space.StateSpaceConstants;
 import frc.robot.commands.drive.DrivetrainC;
 import frc.robot.commands.drive.WheelRadiusCharacterization;
 import frc.robot.subsystems.SubsystemChecker;
@@ -107,6 +155,10 @@ public class RobotContainer {
 	// The robot's subsystems and commands are defined here...
 	public static DrivetrainS drivetrainS;
 	public static LocalADStarAK pathFinder = new LocalADStarAK();
+	public static FlywheelS flywheelS;
+	public static SingleJointedArmS armS;
+	public static ElevatorS elevatorS;
+	public static DoubleJointedArmS doubleJointedArmS;
 	private final LoggedNetworkChooser<Command> autoChooser;
     private final Command motionWarmup;
     public void cancelWarmup() {
@@ -457,7 +509,224 @@ public class RobotContainer {
 						throw new IllegalArgumentException(
 								"Unknown drivetrain implementation type, please check DriveConstants.java!");
 				}
-				System.out.println("REAL SETUP DONE!");
+				FlywheelIO flywheelIO = null;
+				switch (StateSpaceConstants.Flywheel.motorVendor) {
+					case CTRE_ON_RIO:
+					case CTRE_ON_SYSTEMCORE:
+						flywheelIO = new FlywheelIOTalon();
+						break;
+					case NEO_SPARK_MAX:
+					case VORTEX_SPARK_FLEX:
+						flywheelIO = new FlywheelIOSpark();
+						break;
+					default:
+						throw new IllegalArgumentException("Unknown implementation type, please check StateSpaceConstants.java!");
+				}
+				FlywheelEncoderIO flywheelEncoder = null;
+				switch (StateSpaceConstants.Flywheel.encoderType) {
+					case CTRE:
+						flywheelEncoder = new FlywheelEncoderIOCANCoder(StateSpaceConstants.Flywheel.kEncoderID,
+								StateSpaceConstants.Flywheel.CANBus, "FlywheelEncoder",
+								StateSpaceConstants.Flywheel.encoderGearing,
+								StateSpaceConstants.Flywheel.encoderOffsetRotations,
+								StateSpaceConstants.Flywheel.isEncoderInverted);
+						break;
+					case REV_ABSOLUTE:
+						if (flywheelIO instanceof FlywheelIOSpark) {
+							flywheelEncoder = new FlywheelEncoderIOREVAbsolute(
+									(SparkBase) flywheelIO.getSelfCheckingHardware().get(0).getHardware(),
+									StateSpaceConstants.Flywheel.encoderGearing,
+									StateSpaceConstants.Flywheel.encoderOffsetRotations,
+									StateSpaceConstants.Flywheel.isEncoderInverted);
+						} else {
+							throw new IllegalArgumentException("REV Absolute Encoders require a SPARK to run them!");
+						}
+						break;
+					case THRIFTY_ABSOLUTE:
+						flywheelEncoder = new FlywheelEncoderIOThriftyAbsolute(
+								StateSpaceConstants.Flywheel.kEncoderID,
+								StateSpaceConstants.Flywheel.encoderGearing,
+								StateSpaceConstants.Flywheel.encoderOffsetRotations,
+								StateSpaceConstants.Flywheel.isEncoderInverted);
+						break;
+					case DUTY_CYCLE:
+						flywheelEncoder = new FlywheelEncoderIODutyCycle(
+								StateSpaceConstants.Flywheel.kEncoderID,
+								StateSpaceConstants.Flywheel.encoderGearing,
+								StateSpaceConstants.Flywheel.encoderOffsetRotations,
+								StateSpaceConstants.Flywheel.isEncoderInverted);
+						break;
+					case NO_ATTACHED_ENCODER:
+						flywheelEncoder = null;
+						break;
+					default:
+						throw new IllegalArgumentException(
+								"Unknown implementation type, please check StateSpaceConstants.java!");
+				}
+				flywheelS = new FlywheelS(flywheelIO, flywheelEncoder);
+				flywheelIO = null;
+				flywheelEncoder = null;
+
+				SingleJointedArmIO armIO = null;
+				switch (StateSpaceConstants.SingleJointedArm.motorVendor) {
+					case CTRE_ON_RIO:
+					case CTRE_ON_SYSTEMCORE:
+						armIO = new SingleJointedArmIOTalon();
+						break;
+					case NEO_SPARK_MAX:
+					case VORTEX_SPARK_FLEX:
+						armIO = new SingleJointedArmIOSpark();
+						break;
+					default:
+						throw new IllegalArgumentException("Unknown implementation type, please check StateSpaceConstants.java!");
+
+				}
+				SingleJointedArmEncoderIO singleJointedArmEncoder = null;
+				switch (StateSpaceConstants.SingleJointedArm.encoderType) {
+					case CTRE:
+						singleJointedArmEncoder = new SingleJointedArmEncoderIOCANCoder(StateSpaceConstants.SingleJointedArm.kEncoderID,
+								StateSpaceConstants.SingleJointedArm.CANBus,
+								"SingleJointedArmEncoder", StateSpaceConstants.SingleJointedArm.encoderGearing,
+								StateSpaceConstants.SingleJointedArm.encoderOffsetRotations,
+								StateSpaceConstants.SingleJointedArm.isEncoderInverted);
+						break;
+					case REV_ABSOLUTE:
+						if (armIO instanceof SingleJointedArmIOSpark) {
+							singleJointedArmEncoder = new SingleJointedArmEncoderIOREVAbsolute(
+									(SparkBase) armIO.getSelfCheckingHardware().get(0).getHardware(),
+									StateSpaceConstants.SingleJointedArm.encoderGearing,
+									StateSpaceConstants.SingleJointedArm.encoderOffsetRotations,
+									StateSpaceConstants.SingleJointedArm.isEncoderInverted);
+						} else {
+							throw new IllegalArgumentException("REV Absolute Encoders require a SPARK to run them!");
+						}
+						break;
+					case THRIFTY_ABSOLUTE:
+						singleJointedArmEncoder = new SingleJointedArmEncoderIOThriftyAbsolute(
+								StateSpaceConstants.SingleJointedArm.kEncoderID,
+								StateSpaceConstants.SingleJointedArm.encoderGearing,
+								StateSpaceConstants.SingleJointedArm.encoderOffsetRotations,
+								StateSpaceConstants.SingleJointedArm.isEncoderInverted);
+						break;
+					case DUTY_CYCLE:
+						singleJointedArmEncoder = new SingleJointedArmEncoderIODutyCycle(
+								StateSpaceConstants.SingleJointedArm.kEncoderID,
+								StateSpaceConstants.SingleJointedArm.encoderGearing,
+								StateSpaceConstants.SingleJointedArm.encoderOffsetRotations,
+								StateSpaceConstants.SingleJointedArm.isEncoderInverted);
+						break;
+					case NO_ATTACHED_ENCODER:
+						singleJointedArmEncoder = null;
+						break;
+					default:
+						throw new IllegalArgumentException(
+								"Unknown implementation type, please check StateSpaceConstants.java!");
+				}
+				armS = new SingleJointedArmS(armIO, singleJointedArmEncoder);
+				armIO = null;
+				singleJointedArmEncoder = null;
+
+				ElevatorIO elevatorIO = null;
+				switch (StateSpaceConstants.Elevator.motorVendor) {
+					case CTRE_ON_RIO:
+					case CTRE_ON_SYSTEMCORE:
+
+						elevatorIO = new ElevatorIOTalon();
+						break;
+					case NEO_SPARK_MAX:
+					case VORTEX_SPARK_FLEX:
+						elevatorIO = new ElevatorIOSpark();
+						break;
+					default:
+						throw new IllegalArgumentException("Unknown implementation type, please check StateSpaceConstants.java!");
+				}
+				ElevatorEncoderIO elevatorEncoder = null;
+				switch (StateSpaceConstants.Elevator.encoderType) {
+					case CTRE:
+						elevatorEncoder =
+								new ElevatorEncoderIOCANCoder(StateSpaceConstants.Elevator.kEncoderID,
+										StateSpaceConstants.SingleJointedArm.CANBus, "elevatorEncoder",StateSpaceConstants.Elevator.encoderGearing,
+										StateSpaceConstants.Elevator.encoderOffsetRotations,
+										StateSpaceConstants.SingleJointedArm.isEncoderInverted);
+						break;
+					case REV_ABSOLUTE:
+						if (elevatorIO instanceof ElevatorIOSpark) {
+							elevatorEncoder = new ElevatorEncoderIOREVAbsolute(
+									(SparkBase) elevatorIO.getSelfCheckingHardware().get(0).getHardware(),
+									StateSpaceConstants.Elevator.encoderGearing,
+									StateSpaceConstants.Elevator.encoderOffsetRotations,
+									StateSpaceConstants.Elevator.isEncoderInverted);
+						} else {
+							throw new IllegalArgumentException("REV Absolute Encoders require a SPARK to run them!");
+						}
+						break;
+					case THRIFTY_ABSOLUTE:
+						elevatorEncoder = new ElevatorEncoderIOThriftyAbsolute(
+								StateSpaceConstants.Elevator.kEncoderID,
+								StateSpaceConstants.Elevator.encoderGearing,
+								StateSpaceConstants.Elevator.encoderOffsetRotations,
+								StateSpaceConstants.Elevator.isEncoderInverted);
+						break;
+					case DUTY_CYCLE:
+						elevatorEncoder = new ElevatorEncoderIODutyCycle(
+								StateSpaceConstants.Elevator.kEncoderID,
+								StateSpaceConstants.Elevator.encoderGearing,
+								StateSpaceConstants.Elevator.encoderOffsetRotations,
+								StateSpaceConstants.Elevator.isEncoderInverted);
+						break;
+					case NO_ATTACHED_ENCODER:
+						elevatorEncoder = null;
+						break;
+					default:
+						throw new IllegalArgumentException(
+								"Unknown implementation type, please check StateSpaceConstants.java!");
+				}
+				elevatorS = new ElevatorS(elevatorIO, elevatorEncoder);
+// DEPRECATED: 				switch (StateSpaceConstants.DoubleJointedArm.doubleJointedEncoderType) {
+// DEPRECATED: 					case CTRE:
+// DEPRECATED: 						doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIOTalon(),
+// DEPRECATED: 								new DoubleJointedArmArmEncoderIOCANCoder(StateSpaceConstants.DoubleJointedArm.kArmEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.CANBus, "doubleJointedArmArmEncoder",
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.armEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.armEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isArmEncoderInverted),
+// DEPRECATED: 								new DoubleJointedArmElbowEncoderIOCANCoder(StateSpaceConstants.DoubleJointedArm.kElbowEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.CANBus, "doubleJointedArmElbowEncoder",
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.elbowEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.elbowEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isElbowEncoderInverted));
+// DEPRECATED: 						break;
+// DEPRECATED: 					case NO_ATTACHED_ENCODER:
+// DEPRECATED: 						doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIOTalon(), null, null);
+// DEPRECATED: 						break;
+// DEPRECATED: 					case DUTY_CYCLE:
+// DEPRECATED: 						doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIOTalon(),
+// DEPRECATED: 								new DoubleJointedArmArmEncoderIODutyCycle(StateSpaceConstants.DoubleJointedArm.kArmEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.armEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.armEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isArmEncoderInverted),
+// DEPRECATED: 								new DoubleJointedArmElbowEncoderIODutyCycle(StateSpaceConstants.DoubleJointedArm.kElbowEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.elbowEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.elbowEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isElbowEncoderInverted));
+// DEPRECATED: 						break;
+// DEPRECATED: 					case THRIFTY_ABSOLUTE:
+// DEPRECATED: 						doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIOTalon(),
+// DEPRECATED: 								new DoubleJointedArmArmEncoderIOThriftyAbsolute(StateSpaceConstants.DoubleJointedArm.kArmEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.armEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.armEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isArmEncoderInverted),
+// DEPRECATED: 								new DoubleJointedArmElbowEncoderIOThriftyAbsolute(StateSpaceConstants.DoubleJointedArm.kElbowEncoderID,
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.elbowEncoderGearing,
+// DEPRECATED: 										Units.rotationsToRadians(StateSpaceConstants.DoubleJointedArm.elbowEncoderOffsetRotations),
+// DEPRECATED: 										StateSpaceConstants.DoubleJointedArm.isElbowEncoderInverted));
+// DEPRECATED: 						break;
+// DEPRECATED: 					default:
+// DEPRECATED: 						throw new IllegalArgumentException(
+// DEPRECATED: 								"Due to REVLib 2025's changes to absolute encoders, sparkAnalog and REVAbsoluteEncoder are not supported for double jointed arms");
+
+// DEPRECATED: 				}
+		System.out.println("REAL SETUP DONE!");
 				break;
 			case SIM:
 				GyroSimulation gyroSimulation = null;
@@ -550,7 +819,11 @@ public class RobotContainer {
 						break;
 				}
 
-				System.out.println("SIM SETUP DONE!");
+				flywheelS = new FlywheelS(new FlywheelIOSim(), new FlywheelEncoderIO(){});
+			armS = new SingleJointedArmS(new SingleJointedArmIOSim(), new SingleJointedArmEncoderIO(){});
+			elevatorS = new ElevatorS(new ElevatorIOSim(), new ElevatorEncoderIO(){});
+// DEPRECATED: 			doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIOSim(),new DoubleJointedArmArmEncoderIO(){}, new DoubleJointedArmElbowEncoderIO(){});
+		System.out.println("SIM SETUP DONE!");
 				break;
 			default:
 				switch (DriveConstants.driveType) {
@@ -571,9 +844,17 @@ public class RobotContainer {
 						drivetrainS = new Mecanum(new MecanumIO() {
 						});
 				}
+				flywheelS = new FlywheelS(new FlywheelIO(){}, new FlywheelEncoderIO(){});
+							armS = new SingleJointedArmS(new SingleJointedArmIO(){}, new SingleJointedArmEncoderIO(){});
+							elevatorS = new ElevatorS(new ElevatorIO(){}, new ElevatorEncoderIO(){});
+// DEPRECATED: 							doubleJointedArmS = new DoubleJointedArmS(new DoubleJointedArmIO(){}, new DoubleJointedArmArmEncoderIO(){}, new DoubleJointedArmElbowEncoderIO(){});
 		}
 
 		drivetrainS.resetPose(GeomUtil.apply(startingPose, false));
+		flywheelS.setDefaultCommand(new FlywheelC(flywheelS));
+		armS.setDefaultCommand(new SingleJointedArmC(armS));
+		elevatorS.setDefaultCommand(new ElevatorC(elevatorS));
+// DEPRECATED: 		doubleJointedArmS.setDefaultCommand(new DoubleJointedArmC(doubleJointedArmS));
 		drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS));
 		Pathfinding.setPathfinder(pathFinder);
 		// algaeScorer.setDefaultCommand(new AlgaeScorerC(algaeScorer));
@@ -648,6 +929,53 @@ public class RobotContainer {
 																				// to end.
 						.finallyDo(drivetrainS::endCharacterization)
 						.withName("Drive FeedForward Characterization"));
+		addAutoOption(false, "Flywheel Static Characterization",
+				new StaticCharacterization(flywheelS, flywheelS::runVolts, flywheelS::getCharacterizationVelocity)
+						.finallyDo(flywheelS::endCharacterization)
+						.withName("Flywheel Static Characterization"));
+		addAutoOption(false, "Flywheel Characterization",
+				new FeedForwardCharacterization(flywheelS, flywheelS::runVolts,
+						flywheelS::getCharacterizationVelocity, () -> false)
+						.finallyDo(flywheelS::endCharacterization)
+						.withName("Flywheel Characterization"));
+		addAutoOption(false, "Single Jointed Arm Static Characterization",
+				new StaticCharacterization(armS, armS::runVolts, armS::getCharacterizationVelocity)
+						.finallyDo(armS::endCharacterization)
+						.withName("Single Jointed Arm Static Characterization"));
+		addAutoOption(false, "Single Jointed Arm Characterization",
+				new FeedForwardCharacterization(armS, armS::runVolts,
+						armS::getCharacterizationVelocity, armS::isCharacterizationInLimit)
+						.finallyDo(armS::endCharacterization)
+						.withName("Single Jointed Arm Characterization"));
+		addAutoOption(false, "Elevator Static Characterization",
+				new StaticCharacterization(elevatorS, elevatorS::runVolts, elevatorS::getCharacterizationVelocity)
+						.finallyDo(elevatorS::endCharacterization)
+						.withName("Elevator Static Characterization"));
+		addAutoOption(false, "Elevator Characterization",
+				new FeedForwardCharacterization(elevatorS, elevatorS::runVolts,
+						elevatorS::getCharacterizationVelocity, elevatorS::isCharacterizationInLimit)
+						.finallyDo(elevatorS::endCharacterization)
+						.withName("Elevator Characterization"));
+// DEPRECATED: 		autoChooser.addOption("Double Jointed Arm ARM Static Characterization",
+// DEPRECATED: 				new StaticCharacterization(doubleJointedArmS, doubleJointedArmS::runArmVolts,
+// DEPRECATED: 						doubleJointedArmS::getArmRadsPerSec)
+// DEPRECATED: 						.finallyDo(doubleJointedArmS::endCharacterization)
+// DEPRECATED: 						.withName("Double Jointed Arm ARM Static Characterization"));
+// DEPRECATED: 		autoChooser.addOption("Double Jointed Arm ARM Characterization",
+// DEPRECATED: 				new FeedForwardCharacterization(doubleJointedArmS, doubleJointedArmS::runArmVolts,
+// DEPRECATED: 						doubleJointedArmS::getArmRadsPerSec, doubleJointedArmS::isArmCharacterizationAtLimit)
+// DEPRECATED: 						.finallyDo(doubleJointedArmS::endCharacterization)
+// DEPRECATED: 						.withName("Double Jointed Arm ARM Characterization"));
+// DEPRECATED: 		autoChooser.addOption("Double Jointed Arm ELBOW Static Characterization",
+// DEPRECATED: 				new StaticCharacterization(doubleJointedArmS, doubleJointedArmS::runElbowVolts,
+// DEPRECATED: 						doubleJointedArmS::getElbowRadsPerSec)
+// DEPRECATED: 						.finallyDo(doubleJointedArmS::endCharacterization)
+// DEPRECATED: 						.withName("Double Jointed Arm ELBOW Static Characterization"));
+// DEPRECATED: 		autoChooser.addOption("Double Jointed Arm ELBOW Characterization",
+// DEPRECATED: 				new FeedForwardCharacterization(doubleJointedArmS, doubleJointedArmS::runElbowVolts,
+// DEPRECATED: 						doubleJointedArmS::getElbowRadsPerSec, doubleJointedArmS::isElbowCharacterizationAtLimit)
+// DEPRECATED: 						.finallyDo(doubleJointedArmS::endCharacterization)
+// DEPRECATED: 						.withName("Double Jointed Arm ELBOW Characterization"));
 		org.wpilib.tunable.Tunables.publish("SmartDashboard/Field", field);
 		// Store the last known value of autoChooser.get()
 
@@ -850,7 +1178,7 @@ public class RobotContainer {
 	 */
 	public static double[] getCurrentDraw() {
 
-		return new double[] { Math.min(drivetrainS.getCurrent(), 200) };
+		return new double[] { Math.min(drivetrainS.getCurrent(), 200), flywheelS.getCurrent(), armS.getCurrent(), elevatorS.getCurrent() };
 		// superStructure.getCurrent() };
 	}
 
@@ -869,7 +1197,8 @@ public class RobotContainer {
 	 */
 	public static Command allSystemsCheck() {
 		return Commands.sequence(
-				drivetrainS.getRunnableSystemCheckCommand());
+				drivetrainS.getRunnableSystemCheckCommand(), flywheelS.getSystemCheckCommand(),
+				armS.getSystemCheckCommand(), elevatorS.getSystemCheckCommand());
 
 	}
 
@@ -885,7 +1214,7 @@ public class RobotContainer {
 
 	public static HashMap<String, Double> getAllTemps() {
 		// List of HashMaps
-		List<HashMap<String, Double>> maps = List.of(drivetrainS.getTemps());
+		List<HashMap<String, Double>> maps = List.of(drivetrainS.getTemps(), flywheelS.getTemps(), armS.getTemps(), elevatorS.getTemps());
 
 		// Combine all maps
 		HashMap<String, Double> combinedMap = combineMaps(maps);
@@ -898,19 +1227,25 @@ public class RobotContainer {
 	 * @return true if ALL systems were good.
 	 */
 	public static boolean allSystemsOK() {
-		return drivetrainS.getTrueSystemStatus() == SubsystemChecker.SystemStatus.OK;
+		return drivetrainS.getTrueSystemStatus() == SubsystemChecker.SystemStatus.OK
+				&& flywheelS.getSystemStatus() == SubsystemChecker.SystemStatus.OK
+				&& elevatorS.getSystemStatus() == SubsystemChecker.SystemStatus.OK
+				&& armS.getSystemStatus() == SubsystemChecker.SystemStatus.OK;
 	}
 
 	public static Collection<ParentDevice> getOrchestraDevices() {
 
 		Collection<ParentDevice> devices = new ArrayList<>();
 		devices.addAll(drivetrainS.getDriveOrchestraDevices());
+		devices.addAll(flywheelS.getOrchestraDevices());
+		devices.addAll(elevatorS.getOrchestraDevices());
+		devices.addAll(armS.getOrchestraDevices());
 		return devices;
 	}
 
 	public static SubsystemChecker[] getAllSubsystems() {
 
-		SubsystemChecker[] subsystems = new SubsystemChecker[1];
+		SubsystemChecker[] subsystems = new SubsystemChecker[4];
 		switch (DriveConstants.driveType) {
 			case SWERVE:
 				subsystems[0] = (Swerve) drivetrainS;
@@ -922,6 +1257,9 @@ public class RobotContainer {
 				subsystems[0] = (Tank) drivetrainS;
 				break;
 		}
+		subsystems[1] = flywheelS;
+		subsystems[2] = elevatorS;
+		subsystems[3] = armS;
 		return subsystems;
 	}
 

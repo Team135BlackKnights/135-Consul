@@ -49,6 +49,7 @@ public class DriveConstants {
 	public static final org.wpilib.hardware.bus.CANPort rioCanBusId = drivetrainPort0;
 	public static final CANBus rioCanBus = new CANBus(rioCanBusId);
 	public static final MotorVendor robotMotorController = MotorVendor.CTRE_ON_SYSTEMCORE;
+	public static final org.wpilib.hardware.bus.CANPort stateSpacePort = org.wpilib.hardware.bus.CANPort.CAN_S2;
 	public static final org.wpilib.hardware.bus.CANPort pneumaticHubPort = org.wpilib.hardware.bus.CANPort.CAN_S2;
 	public static final org.wpilib.hardware.bus.CANPort drivetrainPort =
 			switch (System.getProperty("frc.driveBus", "S0")) {

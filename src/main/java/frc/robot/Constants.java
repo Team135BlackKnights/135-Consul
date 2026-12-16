@@ -137,6 +137,10 @@ public final class Constants {
 				isTuningMacros = true,
 
 				isTuningModules = true,
+				isTuningFlywheel = true,
+				isTuningSingleJointedArm = true,
+				isTuningElevator = true,
+				isTuningDoubleJointedArm = true,
 				isTuningDrivetrain = true,
 				isTuningCharacterization = true;
 	}
