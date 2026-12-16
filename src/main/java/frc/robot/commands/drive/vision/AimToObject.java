@@ -152,7 +152,7 @@ public class AimToObject extends Command {
     if (preferredObsOpt.isPresent()) {
       ObjDetectTxyObservation obs = preferredObsOpt.get().observation();
       double observationAgeSec = TimeUtil.getLogTimeSeconds() - obs.timestamp();
-      boolean freshOk = observationAgeSec < STALE_TIME_SEC;
+      boolean freshOk = observationAgeSec >= 0 && observationAgeSec < STALE_TIME_SEC;
       if (freshOk) {
         latestTxRadians = obs.tx().getRadians();
         latestTyRadians = obs.ty().getRadians();

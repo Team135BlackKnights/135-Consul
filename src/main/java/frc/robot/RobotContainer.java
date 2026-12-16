@@ -204,11 +204,12 @@ public class RobotContainer {
 	static Trigger robotRed = new Trigger(() -> Robot.isRed);
 	public static int currentTest = 0;
 	public static boolean shouldReduceGyroYawTrust() {
-		// Drive-core has no shooter or turret subsystem that can request reduced yaw trust.
-		return false;
-	}
+		return frc.robot.utils.drive.DriveConstraintManager.yawTrust() < 1;
+    }
 
-	public static AprilTagLayoutType getSelectedAprilTagLayout() {
+    public static frc.robot.commands.drive.vision.ObjectIntakeAssist intakeAssist;
+
+    public static AprilTagLayoutType getSelectedAprilTagLayout() {
 		return AprilTagLayoutType.OFFICIAL;
 	}
 	@AutoLogOutput(key = "RobotState/currentPath")
@@ -586,7 +587,12 @@ public class RobotContainer {
 
 		initializeVision();
 		drivetrainS.resetPose(GeomUtil.apply(startingPose, false));
-		drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS));
+		intakeAssist = new frc.robot.commands.drive.vision.ObjectIntakeAssist(drivetrainS, visionS,
+                frc.robot.subsystems.vision.VisionIO.CameraID.INTAKE_CAM, VisionConstants.AITargets.FUEL.ordinal(),
+                frc.robot.commands.drive.vision.ObjectIntakeAssist.Settings.defaults());
+        drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS, speeds ->
+                org.wpilib.driverstation.RobotState.isTeleopEnabled() && (leftBumperDrive.getAsBoolean() || DriveConstants.autoIntake)
+                        ? intakeAssist.assist(speeds) : speeds));
 		Pathfinding.setPathfinder(pathFinder);
 		// algaeScorer.setDefaultCommand(new AlgaeScorerC(algaeScorer));
 		// superStructureNotifier = new Notifier(superStructure::periodic);

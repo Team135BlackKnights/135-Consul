@@ -265,8 +265,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		if (row != 2 || !RobotContainer.shouldReduceGyroYawTrust()) {
 			return variance;
 		}
-		double trustScale = Math.max(1e-3,
-				Math.min(1.0, VisionConstants.shootingGyroYawTrustScale.get()));
+		double trustScale = frc.robot.utils.drive.DriveConstraintManager.yawTrust();
 		return variance / trustScale;
 	}
 

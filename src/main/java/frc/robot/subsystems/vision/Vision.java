@@ -129,7 +129,7 @@ public class Vision extends SubsystemChecker {
 	}
 
 	@Override
-	public void periodic() {
+	protected void subsystemPeriodic() {
 		long timestampNs = System.nanoTime();
 
 		// Pull the latest IO data into AdvantageKit's loggable input objects. This is

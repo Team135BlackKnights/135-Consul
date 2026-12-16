@@ -158,8 +158,7 @@ public class Tank extends SubsystemChecker implements DrivetrainS {
 		for (int row = 0; row < 3; ++row) {
 			double variance = qStdDevs.get(row, 0);
 			if (row == 2 && RobotContainer.shouldReduceGyroYawTrust()) {
-				double scale = Math.max(1e-3,
-						Math.min(1.0, VisionConstants.shootingGyroYawTrustScale.get()));
+				double scale = frc.robot.utils.drive.DriveConstraintManager.yawTrust();
 				variance /= scale;
 			}
 			visionK.set(row, row,
