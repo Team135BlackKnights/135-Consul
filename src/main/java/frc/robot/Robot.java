@@ -418,33 +418,11 @@ private void generateAuto() {
         LoopProfile.phase("AutoSelection", selectionStart);
 		// schedule the autonomous command (example)
 		if (m_autonomousCommand != null) {
-			/*
-			 * PathPlannerPath path = PathPlannerAuto
-			 * .getPathGroupFromAutoFile(
-			 * RobotContainer.currentAuto.getName())
-			 * .get(0);
-			 * if (DriveConstants.driveType == DriveTrainType.TANK) {
-			 * RobotContainer.fieldSimulation.getMainDriveSimulation()
-			 * .setSimulationWorldPose(path.getStartingDifferentialPose());
-			 * } else {
-			 * RobotContainer.fieldSimulation.getMainDriveSimulation()
-			 * .setSimulationWorldPose(
-			 * Robot.isRed ? FlippingUtil.flipFieldPose(new Pose2d(
-			 * path.getPoint(0).position,
-			 * path.getIdealStartingState().rotation()))
-			 * : new Pose2d(
-			 * path.getPoint(0).position,
-			 * path.getIdealStartingState().rotation()));
-			 */
-
 			if (Constants.currentMode == frc.robot.Constants.Mode.SIM) {
 				RobotContainer.fieldSimulation.resetField(true);
-				try {
-					PathPlannerPath path = PathPlannerAuto
-							.getPathGroupFromAutoFile(
-									m_autonomousCommand.getName())
-							.get(0);
-					if (DriveConstants.driveType == DriveTrainType.TANK) {
+				if (m_autonomousCommand instanceof PathPlannerAuto) try {
+                    PathPlannerPath path = m_robotContainer.firstSimulationPath(m_autonomousCommand);
+                    if (DriveConstants.driveType == DriveTrainType.TANK) {
 						RobotContainer.fieldSimulation.getMainDriveSimulation()
 								.setSimulationWorldPose(path.getStartingDifferentialPose());
 					} else {
