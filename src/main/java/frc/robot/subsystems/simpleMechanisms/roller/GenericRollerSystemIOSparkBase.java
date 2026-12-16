@@ -35,10 +35,10 @@ public abstract class GenericRollerSystemIOSparkBase implements GenericRollerSys
       int id, String name, int currentLimitAmps, boolean invert, boolean brake, double reduction) {
     this.reduction = reduction;
     if (SimpleMechanismConstants.Roller.motorType == MotorVendor.NEO_SPARK_MAX) {
-      motor = new SparkMax(DriveConstants.rioCanBusId, id, SparkBase.MotorType.kBrushless);
+      motor = new SparkMax(DriveConstants.simpleMechanismsPort, id, SparkBase.MotorType.kBrushless);
       config = new SparkMaxConfig();
     } else {
-      motor = new SparkFlex(DriveConstants.rioCanBusId, id, SparkBase.MotorType.kBrushless);
+      motor = new SparkFlex(DriveConstants.simpleMechanismsPort, id, SparkBase.MotorType.kBrushless);
       config = new SparkFlexConfig();
     }
     this.name = name;

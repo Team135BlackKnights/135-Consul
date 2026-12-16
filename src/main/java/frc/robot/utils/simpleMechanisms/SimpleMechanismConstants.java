@@ -9,7 +9,7 @@ import frc.robot.utils.drive.DriveConstants.MotorVendor;
 public class SimpleMechanismConstants {
     public static class Roller {
         public static final int motorID = 40;
-        public static final CANBus bus = DriveConstants.rioCanBus;
+        public static final CANBus bus = new CANBus(DriveConstants.simpleMechanismsPort);
         public static final String name = "RollerMotor";
         public static final double reduction = 1.0 / 1.0;
         public static final MotorVendor motorType = MotorVendor.NEO_SPARK_MAX;
@@ -24,7 +24,7 @@ public class SimpleMechanismConstants {
 
     public static class Climber {
         public static final int id = 41;
-        public static final CANBus bus = DriveConstants.rioCanBus;
+        public static final CANBus bus = new CANBus(DriveConstants.simpleMechanismsPort);
         public static final String name = "ClimbMotor";
         public static final MotorVendor motorType = MotorVendor.CTRE_ON_RIO;
         public static final int currentLimitAmps = 40;

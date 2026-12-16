@@ -7,7 +7,6 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.revrobotics.spark.SparkBase;
 import org.wpilib.system.Timer;
 import org.wpilib.hardware.motor.PWMMotorController;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
@@ -49,7 +48,7 @@ public abstract class SubsystemChecker extends SubsystemBase {
 	public void setupSystemCheck(){
 		Command systemCheck = getSystemCheckCommand();
 		systemCheck.setName(getName() + "Check");
-		SmartDashboard.putData(statusTable + "/SystemCheck", systemCheck);
+		org.wpilib.tunable.Tunables.publish("SmartDashboard/" + statusTable + "/SystemCheck", systemCheck);
 		Logger.recordOutput(statusTable + "/CheckRan", false);
 	}
 	/**
@@ -162,7 +161,7 @@ public abstract class SubsystemChecker extends SubsystemBase {
 	public SystemStatus getSystemStatus() {
 		SystemStatus worstStatus = SystemStatus.OK;
 		for (SubsystemFault f : this.faults) {
-			if (f.sticky || f.timestamp > Logger.getTimestamp() - 10) {
+			if (f.sticky || f.timestamp > frc.robot.utils.maths.TimeUtil.getLogTimeSeconds() - 10) {
 				if (f.isWarning) {
 					if (worstStatus != SystemStatus.ERROR) {
 						worstStatus = SystemStatus.WARNING;

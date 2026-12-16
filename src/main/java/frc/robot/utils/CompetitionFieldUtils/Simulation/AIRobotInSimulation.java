@@ -14,8 +14,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 import org.wpilib.driverstation.*;
 import org.wpilib.driverstation.NiDsXboxController;
-import org.wpilib.smartdashboard.SendableChooser;
-import org.wpilib.smartdashboard.SmartDashboard;
+import org.wpilib.tunable.Selectable;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
@@ -136,15 +135,15 @@ public class AIRobotInSimulation {
                         Command toRunAtEndOfSegment1, Pose2d queeningPose, int id, boolean isAlliancePartner) {
                 this.id = id;
                 this.driveSimulation = new SimplifiedHolonomicDriveSimulation(AI_ROBOT_PROFILE, queeningPose, id);
-                SendableChooser<Command> behaviorChooser = new SendableChooser<>();
-                behaviorChooser.setDefaultOption(
+                Selectable<Command> behaviorChooser = new Selectable<>();
+                behaviorChooser.addDefault(
                                 "None",
                                 Commands.run(() -> driveSimulation.setSimulationWorldPose(queeningPose),
                                                 driveSimulation));
-                behaviorChooser.addOption(
+                behaviorChooser.add(
                                 "Auto Cycle",
                                 getAutoCycleCommand(segment0, toRunAtEndOfSegment0, segment1, toRunAtEndOfSegment1));
-                behaviorChooser.addOption(
+                behaviorChooser.add(
                                 "Joystick Drive",
                                 getJoystickDriveCommand());
                 behaviorChooser.onChange(selected -> {
@@ -161,7 +160,7 @@ public class AIRobotInSimulation {
                         System.out.println("disabled!!!");
                 }, driveSimulation).ignoringDisable(true));
 
-                SmartDashboard.putData("AIRobotBehaviors/Opponent Robot " + id + " Behavior", behaviorChooser);
+                org.wpilib.tunable.Tunables.publish("SmartDashboard/AIRobotBehaviors/Opponent Robot " + id + " Behavior", behaviorChooser);
                 RobotContainer.fieldSimulation.addRobot(driveSimulation);
 
         }

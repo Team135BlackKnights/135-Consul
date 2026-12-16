@@ -1,13 +1,13 @@
 package frc.robot.utils;
 
 
-import org.wpilib.util.sendable.Sendable;
-import org.wpilib.util.sendable.SendableBuilder;
+import org.wpilib.telemetry.TelemetryLoggable;
+import org.wpilib.telemetry.TelemetryTable;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.event.BooleanEvent;
 import org.wpilib.event.EventLoop;
 
-public class DriverStationHID extends GenericHID implements Sendable {
+public class DriverStationHID implements TelemetryLoggable {
     /** Represents a digital button on a NiDsXboxController. */
     public enum Button {
         /** Coral branch 1 */
@@ -99,7 +99,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
             }
         }
         int outputValue = currentLEDPattern.value + ledStateValue;
-        super.setLeds((outputValue >> 16) & 0xff, (outputValue >> 8) & 0xff, outputValue & 0xff);
+        hid.setLeds((outputValue >> 16) & 0xff, (outputValue >> 8) & 0xff, outputValue & 0xff);
         
     }
 
@@ -142,8 +142,10 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * 
      * @param port the port that the controller is plugged into
      */
+    private final GenericHID hid;
+
     public DriverStationHID(int port) {
-        super(port);
+        hid = org.wpilib.driverstation.DriverStation.getGenericHID(port);
     }
 
     /**
@@ -152,7 +154,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch1Button() {
-        return getRawButton(Button.branch1Button.value);
+        return hid.getRawButton(Button.branch1Button.value);
     }
 
     /**
@@ -161,7 +163,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch1ButtonPressed() {
-        return getRawButtonPressed(Button.branch1Button.value);
+        return hid.getRawButtonPressed(Button.branch1Button.value);
     }
 
     /**
@@ -170,7 +172,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch1ButtonReleased() {
-        return getRawButtonReleased(Button.branch1Button.value);
+        return hid.getRawButtonReleased(Button.branch1Button.value);
     }
 
     /**
@@ -181,7 +183,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch1Button(EventLoop loop) {
-        return button(Button.branch1Button.value, loop);
+        return hid.button(Button.branch1Button.value, loop);
     }
 
         /**
@@ -190,7 +192,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch2Button() {
-        return getRawButton(Button.branch2Button.value);
+        return hid.getRawButton(Button.branch2Button.value);
     }
 
     /**
@@ -199,7 +201,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch2ButtonPressed() {
-        return getRawButtonPressed(Button.branch2Button.value);
+        return hid.getRawButtonPressed(Button.branch2Button.value);
     }
 
     /**
@@ -208,7 +210,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch2ButtonReleased() {
-        return getRawButtonReleased(Button.branch2Button.value);
+        return hid.getRawButtonReleased(Button.branch2Button.value);
     }
 
     /**
@@ -219,7 +221,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch2Button(EventLoop loop) {
-        return button(Button.branch2Button.value, loop);
+        return hid.button(Button.branch2Button.value, loop);
     }
         /**
      * Read the value of the branch 3 button on the controller.
@@ -227,7 +229,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch3Button() {
-        return getRawButton(Button.branch3Button.value);
+        return hid.getRawButton(Button.branch3Button.value);
     }
 
     /**
@@ -236,7 +238,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch3ButtonPressed() {
-        return getRawButtonPressed(Button.branch3Button.value);
+        return hid.getRawButtonPressed(Button.branch3Button.value);
     }
 
     /**
@@ -245,7 +247,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch3ButtonReleased() {
-        return getRawButtonReleased(Button.branch3Button.value);
+        return hid.getRawButtonReleased(Button.branch3Button.value);
     }
 
     /**
@@ -256,7 +258,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch3Button(EventLoop loop) {
-        return button(Button.branch3Button.value, loop);
+        return hid.button(Button.branch3Button.value, loop);
     }
         /**
      * Read the value of the branch 4 button on the controller.
@@ -264,7 +266,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch4Button() {
-        return getRawButton(Button.branch4Button.value);
+        return hid.getRawButton(Button.branch4Button.value);
     }
 
     /**
@@ -273,7 +275,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch4ButtonPressed() {
-        return getRawButtonPressed(Button.branch4Button.value);
+        return hid.getRawButtonPressed(Button.branch4Button.value);
     }
 
     /**
@@ -282,7 +284,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch4ButtonReleased() {
-        return getRawButtonReleased(Button.branch4Button.value);
+        return hid.getRawButtonReleased(Button.branch4Button.value);
     }
 
     /**
@@ -293,7 +295,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch4Button(EventLoop loop) {
-        return button(Button.branch4Button.value, loop);
+        return hid.button(Button.branch4Button.value, loop);
     
     }
         /**
@@ -302,7 +304,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch5Button() {
-        return getRawButton(Button.branch5Button.value);
+        return hid.getRawButton(Button.branch5Button.value);
     }
 
     /**
@@ -311,7 +313,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch5ButtonPressed() {
-        return getRawButtonPressed(Button.branch5Button.value);
+        return hid.getRawButtonPressed(Button.branch5Button.value);
     }
 
     /**
@@ -320,7 +322,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch5ButtonReleased() {
-        return getRawButtonReleased(Button.branch5Button.value);
+        return hid.getRawButtonReleased(Button.branch5Button.value);
     }
 
     /**
@@ -331,7 +333,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch5Button(EventLoop loop) {
-        return button(Button.branch5Button.value, loop);
+        return hid.button(Button.branch5Button.value, loop);
     }
         /**
      * Read the value of the branch 6 button on the controller.
@@ -339,7 +341,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch6Button() {
-        return getRawButton(Button.branch6Button.value);
+        return hid.getRawButton(Button.branch6Button.value);
     }
 
     /**
@@ -348,7 +350,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch6ButtonPressed() {
-        return getRawButtonPressed(Button.branch6Button.value);
+        return hid.getRawButtonPressed(Button.branch6Button.value);
     }
 
     /**
@@ -357,7 +359,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch6ButtonReleased() {
-        return getRawButtonReleased(Button.branch6Button.value);
+        return hid.getRawButtonReleased(Button.branch6Button.value);
     }
 
     /**
@@ -368,7 +370,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch6Button(EventLoop loop) {
-        return button(Button.branch6Button.value, loop);
+        return hid.button(Button.branch6Button.value, loop);
     }
         /**
      * Read the value of the branch 7 button on the controller.
@@ -376,7 +378,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch7Button() {
-        return getRawButton(Button.branch7Button.value);
+        return hid.getRawButton(Button.branch7Button.value);
     }
 
     /**
@@ -385,7 +387,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch7ButtonPressed() {
-        return getRawButtonPressed(Button.branch7Button.value);
+        return hid.getRawButtonPressed(Button.branch7Button.value);
     }
 
     /**
@@ -394,7 +396,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch7ButtonReleased() {
-        return getRawButtonReleased(Button.branch7Button.value);
+        return hid.getRawButtonReleased(Button.branch7Button.value);
     }
 
     /**
@@ -405,7 +407,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch7Button(EventLoop loop) {
-        return button(Button.branch7Button.value, loop);
+        return hid.button(Button.branch7Button.value, loop);
     }
         /**
      * Read the value of the branch 8 button on the controller.
@@ -413,7 +415,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch8Button() {
-        return getRawButton(Button.branch8Button.value);
+        return hid.getRawButton(Button.branch8Button.value);
     }
 
     /**
@@ -422,7 +424,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch8ButtonPressed() {
-        return getRawButtonPressed(Button.branch8Button.value);
+        return hid.getRawButtonPressed(Button.branch8Button.value);
     }
 
     /**
@@ -431,7 +433,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch8ButtonReleased() {
-        return getRawButtonReleased(Button.branch8Button.value);
+        return hid.getRawButtonReleased(Button.branch8Button.value);
     }
 
     /**
@@ -442,7 +444,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch8Button(EventLoop loop) {
-        return button(Button.branch8Button.value, loop);
+        return hid.button(Button.branch8Button.value, loop);
     }
         /**
      * Read the value of the branch 9 button on the controller.
@@ -450,7 +452,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch9Button() {
-        return getRawButton(Button.branch9Button.value);
+        return hid.getRawButton(Button.branch9Button.value);
     }
 
     /**
@@ -459,7 +461,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch9ButtonPressed() {
-        return getRawButtonPressed(Button.branch9Button.value);
+        return hid.getRawButtonPressed(Button.branch9Button.value);
     }
 
     /**
@@ -468,7 +470,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch9ButtonReleased() {
-        return getRawButtonReleased(Button.branch9Button.value);
+        return hid.getRawButtonReleased(Button.branch9Button.value);
     }
 
     /**
@@ -479,7 +481,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch9Button(EventLoop loop) {
-        return button(Button.branch9Button.value, loop);
+        return hid.button(Button.branch9Button.value, loop);
     }
         /**
      * Read the value of the branch 10 on the controller.
@@ -487,7 +489,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch10Button() {
-        return getRawButton(Button.branch10Button.value);
+        return hid.getRawButton(Button.branch10Button.value);
     }
 
     /**
@@ -496,7 +498,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch10ButtonPressed() {
-        return getRawButtonPressed(Button.branch10Button.value);
+        return hid.getRawButtonPressed(Button.branch10Button.value);
     }
 
     /**
@@ -505,7 +507,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch10ButtonReleased() {
-        return getRawButtonReleased(Button.branch10Button.value);
+        return hid.getRawButtonReleased(Button.branch10Button.value);
     }
 
     /**
@@ -516,7 +518,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch10Button(EventLoop loop) {
-        return button(Button.branch10Button.value, loop);
+        return hid.button(Button.branch10Button.value, loop);
     }
     /**
      * Read the value of the branch 11 button on the controller.
@@ -524,7 +526,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch11Button() {
-        return getRawButton(Button.branch11Button.value);
+        return hid.getRawButton(Button.branch11Button.value);
     }
 
     /**
@@ -533,7 +535,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch11ButtonPressed() {
-        return getRawButtonPressed(Button.branch11Button.value);
+        return hid.getRawButtonPressed(Button.branch11Button.value);
     }
 
     /**
@@ -542,7 +544,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch11ButtonReleased() {
-        return getRawButtonReleased(Button.branch11Button.value);
+        return hid.getRawButtonReleased(Button.branch11Button.value);
     }
 
     /**
@@ -553,7 +555,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch11Button(EventLoop loop) {
-        return button(Button.branch11Button.value, loop);
+        return hid.button(Button.branch11Button.value, loop);
     }
     /**
      * Read the value of the branch 12 button on the controller.
@@ -561,7 +563,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getBranch12Button() {
-        return getRawButton(Button.branch12Button.value);
+        return hid.getRawButton(Button.branch12Button.value);
     }
 
     /**
@@ -570,7 +572,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getBranch12ButtonPressed() {
-        return getRawButtonPressed(Button.branch12Button.value);
+        return hid.getRawButtonPressed(Button.branch12Button.value);
     }
 
     /**
@@ -579,7 +581,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getBranch12ButtonReleased() {
-        return getRawButtonReleased(Button.branch12Button.value);
+        return hid.getRawButtonReleased(Button.branch12Button.value);
     }
 
     /**
@@ -590,7 +592,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent branch12Button(EventLoop loop) {
-        return button(Button.branch12Button.value, loop);
+        return hid.button(Button.branch12Button.value, loop);
     }
         /**
      * Read the value of the algae intake button on the controller.
@@ -598,7 +600,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getIntakeAlgaeButton() {
-        return getRawButton(Button.intakeAlgaeButton.value);
+        return hid.getRawButton(Button.intakeAlgaeButton.value);
     }
 
     /**
@@ -607,7 +609,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getIntakeAlgaeButtonPressed() {
-        return getRawButtonPressed(Button.intakeAlgaeButton.value);
+        return hid.getRawButtonPressed(Button.intakeAlgaeButton.value);
     }
 
     /**
@@ -616,7 +618,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getIntakeAlgaeButtonReleased() {
-        return getRawButtonReleased(Button.intakeAlgaeButton.value);
+        return hid.getRawButtonReleased(Button.intakeAlgaeButton.value);
     }
 
     /**
@@ -627,7 +629,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent intakeAlgaeButton(EventLoop loop) {
-        return button(Button.intakeAlgaeButton.value, loop);
+        return hid.button(Button.intakeAlgaeButton.value, loop);
     }
 
         /**
@@ -637,7 +639,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getScoreProcessorButton() {
-        return getRawButton(Button.scoreProcessorButton.value);
+        return hid.getRawButton(Button.scoreProcessorButton.value);
     }
 
     /**
@@ -646,7 +648,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getScoreProcessorButtonPressed() {
-        return getRawButtonPressed(Button.scoreProcessorButton.value);
+        return hid.getRawButtonPressed(Button.scoreProcessorButton.value);
     }
 
     /**
@@ -655,7 +657,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getScoreProcessorButtonReleased() {
-        return getRawButtonReleased(Button.scoreProcessorButton.value);
+        return hid.getRawButtonReleased(Button.scoreProcessorButton.value);
     }
 
     /**
@@ -666,7 +668,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent scoreProcessorButton(EventLoop loop) {
-        return button(Button.scoreProcessorButton.value, loop);
+        return hid.button(Button.scoreProcessorButton.value, loop);
     }
     
         /**
@@ -676,7 +678,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getGoToProcessorButton() {
-        return getRawButton(Button.goToProcessorButton.value);
+        return hid.getRawButton(Button.goToProcessorButton.value);
     }
 
     /**
@@ -685,7 +687,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getGoToProcessorButtonPressed() {
-        return getRawButtonPressed(Button.goToProcessorButton.value);
+        return hid.getRawButtonPressed(Button.goToProcessorButton.value);
     }
 
     /**
@@ -694,7 +696,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getGoToProcessorButtonReleased() {
-        return getRawButtonReleased(Button.goToProcessorButton.value);
+        return hid.getRawButtonReleased(Button.goToProcessorButton.value);
     }
 
     /**
@@ -705,7 +707,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent GoToProcessorButton(EventLoop loop) {
-        return button(Button.goToProcessorButton.value, loop);
+        return hid.button(Button.goToProcessorButton.value, loop);
     }
 
         /**
@@ -714,7 +716,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getRunButton() {
-        return getRawButton(Button.runButton.value);
+        return hid.getRawButton(Button.runButton.value);
     }
 
     /**
@@ -723,7 +725,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getRunButtonPressed() {
-        return getRawButtonPressed(Button.runButton.value);
+        return hid.getRawButtonPressed(Button.runButton.value);
     }
 
     /**
@@ -732,7 +734,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getRunButtonReleased() {
-        return getRawButtonReleased(Button.runButton.value);
+        return hid.getRawButtonReleased(Button.runButton.value);
     }
 
     /**
@@ -743,7 +745,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent runButton(EventLoop loop) {
-        return button(Button.runButton.value, loop);
+        return hid.button(Button.runButton.value, loop);
     }
         /**
      * Read the value of the level 1 and 2 button on the controller.
@@ -751,7 +753,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getLevel1and2Button() {
-        return getRawButton(Button.level1and2Button.value);
+        return hid.getRawButton(Button.level1and2Button.value);
     }
 
     /**
@@ -760,7 +762,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getLevel1and2ButtonPressed() {
-        return getRawButtonPressed(Button.level1and2Button.value);
+        return hid.getRawButtonPressed(Button.level1and2Button.value);
     }
 
     /**
@@ -769,7 +771,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getLevel1and2ButtonReleased() {
-        return getRawButtonReleased(Button.level1and2Button.value);
+        return hid.getRawButtonReleased(Button.level1and2Button.value);
     }
 
     /**
@@ -780,7 +782,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent level1And2Button(EventLoop loop) {
-        return button(Button.level1and2Button.value, loop);
+        return hid.button(Button.level1and2Button.value, loop);
     }
         /**
      * Read the value of the level 3 button on the controller.
@@ -788,7 +790,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getLevel3Button() {
-        return getRawButton(Button.level3Button.value);
+        return hid.getRawButton(Button.level3Button.value);
     }
 
     /**
@@ -797,7 +799,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getLevel3ButtonPressed() {
-        return getRawButtonPressed(Button.level3Button.value);
+        return hid.getRawButtonPressed(Button.level3Button.value);
     }
 
     /**
@@ -806,7 +808,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getLevel3ButtonReleased() {
-        return getRawButtonReleased(Button.level3Button.value);
+        return hid.getRawButtonReleased(Button.level3Button.value);
     }
 
     /**
@@ -817,7 +819,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent level3Button(EventLoop loop) {
-        return button(Button.level3Button.value, loop);
+        return hid.button(Button.level3Button.value, loop);
     }
         /**
      * Read the value of the level 4 button on the controller.
@@ -825,7 +827,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getLevel4Button() {
-        return getRawButton(Button.level4Button.value);
+        return hid.getRawButton(Button.level4Button.value);
     }
 
     /**
@@ -834,7 +836,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getLevel4ButtonPressed() {
-        return getRawButtonPressed(Button.level4Button.value);
+        return hid.getRawButtonPressed(Button.level4Button.value);
     }
 
     /**
@@ -843,7 +845,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getLevel4ButtonReleased() {
-        return getRawButtonReleased(Button.level4Button.value);
+        return hid.getRawButtonReleased(Button.level4Button.value);
     }
 
     /**
@@ -854,7 +856,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent level4Button(EventLoop loop) {
-        return button(Button.level4Button.value, loop);
+        return hid.button(Button.level4Button.value, loop);
     }
         /**
      * Read the value of the manual elevator up button on the controller.
@@ -862,7 +864,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getManualElevatorUp() {
-        return getRawButton(Button.manualElevatorUp.value);
+        return hid.getRawButton(Button.manualElevatorUp.value);
     }
 
     /**
@@ -871,7 +873,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getManualElevatorUpPressed() {
-        return getRawButtonPressed(Button.manualElevatorUp.value);
+        return hid.getRawButtonPressed(Button.manualElevatorUp.value);
     }
 
     /**
@@ -880,7 +882,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getManualElevatorUpReleased() {
-        return getRawButtonReleased(Button.manualElevatorUp.value);
+        return hid.getRawButtonReleased(Button.manualElevatorUp.value);
     }
 
     /**
@@ -891,7 +893,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent manualElevatorUp(EventLoop loop) {
-        return button(Button.manualElevatorUp.value, loop);
+        return hid.button(Button.manualElevatorUp.value, loop);
     }
         /**
      * Read the value of the manual elevator down button on the controller.
@@ -899,7 +901,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getManualElevatorDown() {
-        return getRawButton(Button.manualElevatorDown.value);
+        return hid.getRawButton(Button.manualElevatorDown.value);
     }
 
     /**
@@ -908,7 +910,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getManualElevatorDownPressed() {
-        return getRawButtonPressed(Button.manualElevatorDown.value);
+        return hid.getRawButtonPressed(Button.manualElevatorDown.value);
     }
 
     /**
@@ -917,7 +919,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getManualElevatorDownReleased() {
-        return getRawButtonReleased(Button.manualElevatorDown.value);
+        return hid.getRawButtonReleased(Button.manualElevatorDown.value);
     }
 
     /**
@@ -928,7 +930,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent manualElevatorDown(EventLoop loop) {
-        return button(Button.manualElevatorDown.value, loop);
+        return hid.button(Button.manualElevatorDown.value, loop);
     }
         /**
      * Read the value of the manual arm up button on the controller.
@@ -936,7 +938,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getManualArmUp() {
-        return getRawButton(Button.manualArmUp.value);
+        return hid.getRawButton(Button.manualArmUp.value);
     }
 
     /**
@@ -945,7 +947,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getManualArmUpPressed() {
-        return getRawButtonPressed(Button.manualArmUp.value);
+        return hid.getRawButtonPressed(Button.manualArmUp.value);
     }
 
     /**
@@ -954,7 +956,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getManualArmUpReleased() {
-        return getRawButtonReleased(Button.manualArmUp.value);
+        return hid.getRawButtonReleased(Button.manualArmUp.value);
     }
 
     /**
@@ -965,7 +967,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent manualArmUp(EventLoop loop) {
-        return button(Button.branch1Button.value, loop);
+        return hid.button(Button.branch1Button.value, loop);
     }
         /**
      * Read the value of the manual arm down button on the controller.
@@ -973,7 +975,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getManualArmDown() {
-        return getRawButton(Button.manualArmDown.value);
+        return hid.getRawButton(Button.manualArmDown.value);
     }
 
     /**
@@ -982,7 +984,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getManualArmDownPressed() {
-        return getRawButtonPressed(Button.manualArmDown.value);
+        return hid.getRawButtonPressed(Button.manualArmDown.value);
     }
 
     /**
@@ -991,7 +993,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getManualArmDownReleased() {
-        return getRawButtonReleased(Button.manualArmDown.value);
+        return hid.getRawButtonReleased(Button.manualArmDown.value);
     }
 
     /**
@@ -1002,7 +1004,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent manualArmDown(EventLoop loop) {
-        return button(Button.manualArmDown.value, loop);
+        return hid.button(Button.manualArmDown.value, loop);
     }
         /**
      * Read the value of the activate manual arm switch on the controller.
@@ -1011,7 +1013,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getActivateManualArmSwitch() {
-        return getRawButton(Button.activateManualArm.value);
+        return hid.getRawButton(Button.activateManualArm.value);
     }
 
     /**
@@ -1020,7 +1022,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was pressed since the last check.
      */
     public boolean getActivateManualArmSwitchPressed() {
-        return getRawButtonPressed(Button.activateManualArm.value);
+        return hid.getRawButtonPressed(Button.activateManualArm.value);
     }
 
     /**
@@ -1029,7 +1031,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was released since the last check.
      */
     public boolean getActivateManualArmSwitchReleased() {
-        return getRawButtonReleased(Button.activateManualArm.value);
+        return hid.getRawButtonReleased(Button.activateManualArm.value);
     }
 
     /**
@@ -1040,7 +1042,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent activateManualArmSwitch(EventLoop loop) {
-        return button(Button.activateManualArm.value, loop);
+        return hid.button(Button.activateManualArm.value, loop);
     }
 
         /**
@@ -1050,7 +1052,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getActivateManualElevatorSwitch() {
-        return getRawButton(Button.activateManualElevator.value);
+        return hid.getRawButton(Button.activateManualElevator.value);
     }
 
     /**
@@ -1059,7 +1061,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was pressed since the last check.
      */
     public boolean getActivateManualElevatorSwitchPressed() {
-        return getRawButtonPressed(Button.activateManualElevator.value);
+        return hid.getRawButtonPressed(Button.activateManualElevator.value);
     }
 
     /**
@@ -1068,7 +1070,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the activate manual elevator switch was released since the last check.
      */
     public boolean getActivateManualElevatorSwitchReleased() {
-        return getRawButtonReleased(Button.activateManualElevator.value);
+        return hid.getRawButtonReleased(Button.activateManualElevator.value);
     }
 
     /**
@@ -1079,7 +1081,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent activateManualElevatorSwitch(EventLoop loop) {
-        return button(Button.activateManualElevator.value, loop);
+        return hid.button(Button.activateManualElevator.value, loop);
     }
 
         /**
@@ -1089,7 +1091,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getReefAlgaeSwitch() {
-        return getRawButton(Button.reefAlgae.value);
+        return hid.getRawButton(Button.reefAlgae.value);
     }
 
     /**
@@ -1098,7 +1100,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was pressed since the last check.
      */
     public boolean getReefAlgaeSwitchPressed() {
-        return getRawButtonPressed(Button.reefAlgae.value);
+        return hid.getRawButtonPressed(Button.reefAlgae.value);
     }
 
     /**
@@ -1107,7 +1109,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getReefAlgaeSwitchReleased() {
-        return getRawButtonReleased(Button.reefAlgae.value);
+        return hid.getRawButtonReleased(Button.reefAlgae.value);
     }
 
     /**
@@ -1118,7 +1120,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent reefAlgaeSwitch(EventLoop loop) {
-        return button(Button.reefAlgae.value, loop);
+        return hid.button(Button.reefAlgae.value, loop);
     }
         /**
      * Read the value of the unused right switch on the controller.
@@ -1127,7 +1129,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      */
 
      public boolean getUnusedRightSwitch() {
-        return getRawButton(Button.unusedRight.value);
+        return hid.getRawButton(Button.unusedRight.value);
     }
 
     /**
@@ -1136,7 +1138,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was pressed since the last check.
      */
     public boolean getUnusedRightSwitchPressed() {
-        return getRawButtonPressed(Button.unusedRight.value);
+        return hid.getRawButtonPressed(Button.unusedRight.value);
     }
 
     /**
@@ -1145,7 +1147,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the switch was released since the last check.
      */
     public boolean getUnusedRightSwitchReleased() {
-        return getRawButtonReleased(Button.unusedRight.value);
+        return hid.getRawButtonReleased(Button.unusedRight.value);
     }
 
     /**
@@ -1156,7 +1158,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent unusedRightSwitch(EventLoop loop) {
-        return button(Button.unusedRight.value, loop);
+        return hid.button(Button.unusedRight.value, loop);
     }
 
     /**
@@ -1165,7 +1167,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return The state of the button.
      */
     public boolean getResetReef() {
-        return getRawButton(Button.resetCoralButton.value);
+        return hid.getRawButton(Button.resetCoralButton.value);
     }
 
     /**
@@ -1174,7 +1176,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was pressed since the last check.
      */
     public boolean getResetReefPressed() {
-        return getRawButtonPressed(Button.resetCoralButton.value);
+        return hid.getRawButtonPressed(Button.resetCoralButton.value);
     }
 
     /**
@@ -1183,7 +1185,7 @@ public class DriverStationHID extends GenericHID implements Sendable {
      * @return Whether the button was released since the last check.
      */
     public boolean getResetReefReleased() {
-        return getRawButtonReleased(Button.resetCoralButton.value);
+        return hid.getRawButtonReleased(Button.resetCoralButton.value);
     }
 
     /**
@@ -1194,42 +1196,44 @@ public class DriverStationHID extends GenericHID implements Sendable {
      *         attached to the given loop.
      */
     public BooleanEvent resetReefButton(EventLoop loop) {
-        return button(Button.resetCoralButton.value, loop);
+        return hid.button(Button.resetCoralButton.value, loop);
     }
 
     @Override
-    public void initSendable(SendableBuilder builder) {
-        builder.setSmartDashboardType("HID");
-        builder.publishConstString("ControllerType", "2025FRCButtonBoard135");
-        builder.addBooleanProperty("Branch1Button", this::getBranch1Button, null);
-        builder.addBooleanProperty("Branch2Button", this::getBranch2Button, null);
-        builder.addBooleanProperty("Branch3Button", this::getBranch3Button, null);
-        builder.addBooleanProperty("Branch4Button", this::getBranch4Button, null);
-        builder.addBooleanProperty("Branch5Buttons",this::getBranch5Button, null);
-        builder.addBooleanProperty("Branch6Button", this::getBranch6Button, null);
-        builder.addBooleanProperty("Branch7Button", this::getBranch7Button, null);
-        builder.addBooleanProperty("Branch8Button", this::getBranch8Button, null);
-        builder.addBooleanProperty("Branch9Button", this::getBranch9Button, null);
-        builder.addBooleanProperty("Branch10Button", this::getBranch10Button, null);
-        builder.addBooleanProperty("Branch11Button", this::getBranch11Button, null);
-        builder.addBooleanProperty("Branch12Button", this::getBranch12Button, null);
-        builder.addBooleanProperty("IntakeAlgaeButton", this::getIntakeAlgaeButton, null);
-        builder.addBooleanProperty("GoToAlgaeButton", this::getGoToProcessorButton, null);
-        builder.addBooleanProperty("ScoreProcessorButton", this::getScoreProcessorButton, null);
-        builder.addBooleanProperty("RunButton", this::getRunButton, null);
-        builder.addBooleanProperty("Level1And2Button", this::getLevel1and2Button, null);
-        builder.addBooleanProperty("Level3Button", this::getLevel3Button, null);
-        builder.addBooleanProperty("Level4Button", this::getLevel4Button, null);
-        builder.addBooleanProperty("ManualElevatorUp", this::getManualElevatorUp, null);
-        builder.addBooleanProperty("ManualElevatorDown", this::getManualElevatorDown, null);
-        builder.addBooleanProperty("ManualArmUp", this::getManualArmUp, null);
-        builder.addBooleanProperty("ManualArmDown", this::getManualArmDown, null);
-        builder.addBooleanProperty("ActivateElevatorSwitch", this::getActivateManualElevatorSwitch, null);
-        builder.addBooleanProperty("ManualArmDown", this::getActivateManualArmSwitch, null);
-        builder.addBooleanProperty("ReefAlgae", this::getReefAlgaeSwitch, null);
-        builder.addBooleanProperty("Unused", this::getUnusedRightSwitch, null);
-        builder.addBooleanProperty("ReefCoral", this::getResetReef, null);
-        builder.addBooleanArrayProperty("IndividualLEDStates", this::getIndividualLEDStates, null);
-        builder.addStringProperty("LEDPattern", () -> currentLEDPattern.toString(), null);
+    public String getTelemetryType() { return "HID"; }
+
+    @Override
+    public void logTo(TelemetryTable table) {
+        table.log("ControllerType", "2025FRCButtonBoard135");
+        table.log("Branch1Button", getBranch1Button());
+        table.log("Branch2Button", getBranch2Button());
+        table.log("Branch3Button", getBranch3Button());
+        table.log("Branch4Button", getBranch4Button());
+        table.log("Branch5Buttons", getBranch5Button());
+        table.log("Branch6Button", getBranch6Button());
+        table.log("Branch7Button", getBranch7Button());
+        table.log("Branch8Button", getBranch8Button());
+        table.log("Branch9Button", getBranch9Button());
+        table.log("Branch10Button", getBranch10Button());
+        table.log("Branch11Button", getBranch11Button());
+        table.log("Branch12Button", getBranch12Button());
+        table.log("IntakeAlgaeButton", getIntakeAlgaeButton());
+        table.log("GoToAlgaeButton", getGoToProcessorButton());
+        table.log("ScoreProcessorButton", getScoreProcessorButton());
+        table.log("RunButton", getRunButton());
+        table.log("Level1And2Button", getLevel1and2Button());
+        table.log("Level3Button", getLevel3Button());
+        table.log("Level4Button", getLevel4Button());
+        table.log("ManualElevatorUp", getManualElevatorUp());
+        table.log("ManualElevatorDown", getManualElevatorDown());
+        table.log("ManualArmUp", getManualArmUp());
+        table.log("ManualArmDown", getManualArmDown());
+        table.log("ActivateElevatorSwitch", getActivateManualElevatorSwitch());
+        table.log("ManualArmDown", getActivateManualArmSwitch());
+        table.log("ReefAlgae", getReefAlgaeSwitch());
+        table.log("Unused", getUnusedRightSwitch());
+        table.log("ReefCoral", getResetReef());
+        table.log("IndividualLEDStates", getIndividualLEDStates());
+        table.log("LEDPattern", currentLEDPattern.toString());
     }
 }
