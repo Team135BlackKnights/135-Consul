@@ -304,7 +304,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 	private final org.wpilib.networktables.NetworkTable swerveDisplay = org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard/Swerve Drive");
 
 	@Override
-	public void periodic() {
+	protected void subsystemPeriodic() {
 		swerveDisplay.getEntry("Front Left Angle").setDouble(modules[0].getAngle().getRadians());
 		swerveDisplay.getEntry("Front Left Velocity").setDouble(modules[0].getVelocityMetersPerSec());
 		swerveDisplay.getEntry("Front Right Angle").setDouble(modules[1].getAngle().getRadians());
@@ -449,7 +449,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		if (DriveConstants.swerveModuleType == SwerveModuleType.SHIFTING_THIFTYSWERVE) {
 			if (modules[0].inLowGear()) {
 				// set max speed / acceleration for low gear
-				// currentModuleLimits = currentModuleLimits;
+				currentModuleLimits = DriveConstants.moduleLimitsLow;
 				DriveConstants.kMaxTurningSpeedRadPerSec = currentModuleLimits.maxSteeringVelocity;
 				DriveConstants.kMaxSpeedMetersPerSecond = currentModuleLimits.maxDriveVelocity;
 				DriveConstants.maxTranslationalAcceleration.initDefault(currentModuleLimits.maxDriveAcceleration,
@@ -472,19 +472,17 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 						DriveConstants.maxRotationalAcceleration.get());
 			}
 		}
-		if (Constants.currentMatchState == FRCMatchState.AUTO){
-			currentModuleLimits = DriveConstants.moduleLimitsAuto;
-		}else{
-			currentModuleLimits = DriveConstants.moduleLimitsAuto;
-		}
-		// Run modules
+		boolean auto = Constants.currentMatchState == FRCMatchState.AUTO || currentDriveMode == DriveMode.TRAJECTORY;
+        var activeLimits = frc.robot.utils.drive.DriveConstraintManager.resolve(
+                auto ? DriveConstants.moduleLimitsAuto : currentModuleLimits, auto);
+        // Run modules
 		if (!modulesOrienting && currentDriveMode != DriveMode.MODULE_CHARACTERIZATION) {
 			// Run robot at desiredSpeeds
 			// Generate feasible next setpoint
 			SwerveModuleVelocity[] optimizedSetpointStates = new SwerveModuleVelocity[4];
 			SwerveModuleVelocity[] optimizedSetpointTorques = new SwerveModuleVelocity[4];
 			currentSetpoint = setpointGenerator.generateSetpoint(
-					currentModuleLimits, currentSetpoint, desiredSpeeds, .02);
+					activeLimits, currentSetpoint, desiredSpeeds, .02);
 			//optimizedSetpointTorques = wheelForceCalculator.calculate(.02, previousSpeeds, desiredSpeeds);
 			for (int i = 0; i < modules.length; i++) {
 				// Optimize setpoints
