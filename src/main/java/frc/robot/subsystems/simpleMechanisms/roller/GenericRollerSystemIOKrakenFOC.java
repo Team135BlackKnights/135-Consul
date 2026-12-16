@@ -27,6 +27,14 @@ import frc.robot.utils.selfCheck.drive.SelfCheckingTalonFX;
  */
 public abstract class GenericRollerSystemIOKrakenFOC implements GenericRollerSystemIO {
   private final TalonFX talon;
+  private final TalonFXConfiguration config = new TalonFXConfiguration();
+  private final com.ctre.phoenix6.controls.TorqueCurrentFOC torque = new com.ctre.phoenix6.controls.TorqueCurrentFOC(0);
+  private final com.ctre.phoenix6.controls.VelocityVoltage speed = new com.ctre.phoenix6.controls.VelocityVoltage(0);
+
+  public boolean supportsCurrent() { return true; }
+  public boolean supportsVelocity() { return true; }
+  public void runCurrent(double amps) { talon.setControl(torque.withOutput(amps)); }
+  public void runVelocity(double radians) { talon.setControl(speed.withVelocity(radians * reduction / (2 * Math.PI))); }
 
   private final StatusSignal<Angle> position;
   private final StatusSignal<AngularVelocity> velocity;
@@ -48,11 +56,17 @@ public abstract class GenericRollerSystemIOKrakenFOC implements GenericRollerSys
     this.name = name;
     talon = new TalonFX(id, bus);
 
-    TalonFXConfiguration config = new TalonFXConfiguration();
+
     config.MotorOutput.Inverted = invert ? InvertedValue.Clockwise_Positive : InvertedValue.CounterClockwise_Positive;
     config.MotorOutput.NeutralMode = brake ? NeutralModeValue.Brake : NeutralModeValue.Coast;
     config.CurrentLimits.SupplyCurrentLimit = currentLimitAmps;
     config.CurrentLimits.SupplyCurrentLimitEnable = true;
+    config.Slot0.kP = .098;
+    config.Slot0.kV = .115;
+    config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.StatorCurrentLimit = currentLimitAmps;
+    config.TorqueCurrent.PeakForwardTorqueCurrent = currentLimitAmps;
+    config.TorqueCurrent.PeakReverseTorqueCurrent = -currentLimitAmps;
     talon.getConfigurator().apply(config);
 
     position = talon.getPosition();
@@ -69,6 +83,7 @@ public abstract class GenericRollerSystemIOKrakenFOC implements GenericRollerSys
 
   @Override
   public void updateInputs(GenericRollerSystemIOInputs inputs) {
+    inputs.name = name;
     inputs.connected = BaseStatusSignal.refreshAll(
         position, velocity, appliedVoltage, supplyCurrent, torqueCurrent, tempCelsius)
         .isOK();
@@ -82,8 +97,11 @@ public abstract class GenericRollerSystemIOKrakenFOC implements GenericRollerSys
 
   @Override
   public void setCurrentLimit(double amps) {
-    TalonFXConfiguration config = new TalonFXConfiguration();
+
     config.CurrentLimits.SupplyCurrentLimit = amps;
+    config.CurrentLimits.StatorCurrentLimit = amps;
+    config.TorqueCurrent.PeakForwardTorqueCurrent = amps;
+    config.TorqueCurrent.PeakReverseTorqueCurrent = -amps;
     talon.getConfigurator().apply(config);
   }
 

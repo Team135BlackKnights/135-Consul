@@ -18,6 +18,9 @@ public class GenericSlamElevatorIOSim implements GenericSlamElevatorIO {
    */
   public GenericSlamElevatorIOSim(
       double maxLengthMeters, double reduction, double drumRadiusMeters) {
+    frc.robot.utils.SimValidation.positive("elevator travel", maxLengthMeters);
+    frc.robot.utils.SimValidation.positive("elevator reduction", reduction);
+    frc.robot.utils.SimValidation.positive("elevator radius", drumRadiusMeters);
     sim =
         new ElevatorSim(
             DCMotor.getKrakenX60Foc(1),
@@ -40,7 +43,7 @@ public class GenericSlamElevatorIOSim implements GenericSlamElevatorIO {
 
     sim.update(.02);
     inputs.positionRads = sim.getPosition() / drumRadiusMeters;
-    inputs.velocityRadsPerSec = sim.getVelocity();
+    inputs.velocityRadsPerSec = sim.getVelocity() / drumRadiusMeters;
     inputs.appliedVoltage = appliedVoltage;
     inputs.supplyCurrentAmps = Math.abs(sim.getCurrentDraw());
   }

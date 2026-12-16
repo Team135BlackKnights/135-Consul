@@ -27,11 +27,17 @@ public interface GenericRollerSystemIO {
   default void runVolts(double volts) {
   }
 
+  default boolean supportsCurrent() { return false; }
+  default boolean supportsVelocity() { return false; }
+  default void runCurrent(double amps) { throw new UnsupportedOperationException("Torque current unavailable"); }
+  default void runVelocity(double radPerSec) { throw new UnsupportedOperationException("Velocity unavailable"); }
+
   default void setCurrentLimit(double amps) {
   }
 
   /** Stop feeder */
   default void stop() {
+    runVolts(0);
   }
 
   /**

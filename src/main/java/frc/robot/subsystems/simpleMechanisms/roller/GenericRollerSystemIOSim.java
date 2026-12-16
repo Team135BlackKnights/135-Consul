@@ -7,9 +7,22 @@ import org.wpilib.simulation.DCMotorSim;
 
 public class GenericRollerSystemIOSim implements GenericRollerSystemIO {
   private final DCMotorSim sim;
+  private final DCMotor model;
+  private final double gearing;
+  public boolean supportsCurrent() { return true; }
+  public boolean supportsVelocity() { return true; }
+  public void runCurrent(double amps) {
+    runVolts(model.R * amps + sim.getAngularVelocity() * gearing / model.Kv);
+  }
+  public void runVelocity(double radPerSec) {
+    runVolts(radPerSec * gearing / model.Kv + .098 * (radPerSec - sim.getAngularVelocity()) * gearing / (2 * Math.PI));
+  }
   private double appliedVoltage = 0.0;
 
   public GenericRollerSystemIOSim(DCMotor motorModel, double reduction, double moi) {
+    model = motorModel;
+    gearing = frc.robot.utils.SimValidation.positive("roller reduction", reduction);
+    frc.robot.utils.SimValidation.positive("roller inertia", moi);
     sim = new DCMotorSim(Models.singleJointedArmFromPhysicalConstants(motorModel, moi, reduction), motorModel, .1,
         .1);
   }
@@ -24,7 +37,9 @@ public class GenericRollerSystemIOSim implements GenericRollerSystemIO {
     inputs.positionRads = sim.getAngularPosition();
     inputs.velocityRadsPerSec = sim.getAngularVelocity();
     inputs.appliedVoltage = appliedVoltage;
-    inputs.supplyCurrentAmps = sim.getCurrentDraw();
+    inputs.name = "SimRoller";
+    inputs.torqueCurrentAmps = model.getCurrent(inputs.velocityRadsPerSec * gearing, appliedVoltage);
+    inputs.supplyCurrentAmps = Math.abs(inputs.torqueCurrentAmps * appliedVoltage / 12);
   }
 
   @Override

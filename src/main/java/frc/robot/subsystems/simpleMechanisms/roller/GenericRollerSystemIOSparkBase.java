@@ -44,6 +44,7 @@ public abstract class GenericRollerSystemIOSparkBase implements GenericRollerSys
     this.name = name;
     config = config.smartCurrentLimit(currentLimitAmps).voltageCompensation(12);
     config.inverted(invert);
+    config.idleMode(brake ? SparkBaseConfig.IdleMode.kBrake : SparkBaseConfig.IdleMode.kCoast);
     motor.configure(config, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
     encoder = motor.getEncoder();
   }
@@ -54,6 +55,8 @@ public abstract class GenericRollerSystemIOSparkBase implements GenericRollerSys
     inputs.appliedVoltage = motor.getAppliedOutput().get() * motor.getBusVoltage().get();
     inputs.supplyCurrentAmps = motor.getOutputCurrent().get();
     inputs.tempCelsius = motor.getMotorTemperature().get();
+    inputs.name = name;
+    inputs.connected = motor.getLastError() == com.revrobotics.REVLibError.kOk;
   }
 
   @Override
