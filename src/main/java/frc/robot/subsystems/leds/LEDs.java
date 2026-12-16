@@ -5,7 +5,7 @@ import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.simulation.AddressableLEDSim;
-import org.wpilib.smartdashboard.SmartDashboard;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.util.Color;
 import frc.robot.Constants;
 import frc.robot.Constants.FRCMatchState;
@@ -711,18 +711,18 @@ public class LEDs extends SubsystemChecker {
 		}
 		currentTimeMs = TimeUtil.getLogTimeSeconds() * 1000.0;
 
+		leds = new AddressableLED((int) LEDConstants.ledPort);
 		switch (Constants.currentMode) {
 			case REAL:
 				gifStorage = "/U/images";
 				break;
 			default:
 				ledSim = new AddressableLEDSim(leds);
-				gifStorage = "src\\main\\java\\frc\\robot\\utils\\leds\\images";
+				gifStorage = "src/main/java/frc/robot/utils/leds/images";
 				break;
 		}
 		// creates LED objects (the actual LEDs, and a buffer that stores data to be
 		// sent to them)
-		leds = new AddressableLED((int) LEDConstants.ledPort);
 		ledBuffer = new AddressableLEDBuffer((int) LEDConstants.ledBufferLength);
 		// sets length of the LED strip to buffer length
 		leds.setLength(ledBuffer.getLength());
@@ -934,10 +934,10 @@ public class LEDs extends SubsystemChecker {
 	 * @param panelIndex
 	 */
 	private void setDebugPixel(int panelIndex) {
-		double x = SmartDashboard.getNumber("ledXPosition", 0);
-		double y = SmartDashboard.getNumber("ledYPosition", 0);
-		SmartDashboard.putNumber("ledXPosition", x);
-		SmartDashboard.putNumber("ledYPosition", y);
+		double x = NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ledXPosition").getDouble(0);
+		double y = NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ledYPosition").getDouble(0);
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ledXPosition").setDouble(x);
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ledYPosition").setDouble(y);
 		int pixelIndex = getLedIndex((int) x, (int) y);
 		ledBuffer.setRGB(pixelIndex,
 				(int) (color[panelIndex][0] * brightness[panelIndex]),
@@ -1202,8 +1202,8 @@ public class LEDs extends SubsystemChecker {
 			startVal = getStartVal(panelIndex);
 			endVal = getEndVal(panelIndex);
 		}
-		double numUpdatesInFlashRate = flashRateMs[panelIndex] / 20;
-		double increment = textLengthInPixels / numUpdatesInFlashRate;
+		int numUpdatesInFlashRate = flashRateMs[panelIndex] / 20;
+		double increment = textLengthInPixels / (double) numUpdatesInFlashRate;
 		// Increment the offsetX
 		offsetX[panelIndex] += increment;
 		offsetX[panelIndex] %= textLengthInPixels;
@@ -1479,15 +1479,10 @@ public class LEDs extends SubsystemChecker {
 		List<List<byte[][]>> imageList = new ArrayList<>();
 		for (int i = 0; i < gifPaths.size(); i++) {
 			List<byte[][]> gifImages = new ArrayList<>();
-			String gifPath;
-			if (Constants.currentMode == Mode.REAL) {
-				gifPath = gifStorage + "/" + gifPaths.get(i);
-			} else {
-				gifPath = gifStorage + "\\" + gifPaths.get(i);
-			}
+			Path gifPath = Paths.get(gifStorage, gifPaths.get(i));
 			List<String> filePaths = new ArrayList<>();
 			try {
-				Files.walkFileTree(Paths.get(gifPath),
+				Files.walkFileTree(gifPath,
 						new SimpleFileVisitor<Path>() {
 							@Override
 							public FileVisitResult visitFile(Path file,

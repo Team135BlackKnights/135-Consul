@@ -77,7 +77,7 @@ public class DriveAndAimAtPose extends Command {
 								drive.getFieldVelocity().dy)
 										.rotateBy(poseSupplier.get()
 												.minus(drive.getLookAheadPose().getTranslation())
-												.getAngle().unaryMinus())
+												.getAngle().orElse(Rotation2d.ZERO).unaryMinus())
 										.getX()));
 		lastSetpointTranslation = drive.getLookAheadPose().getTranslation();
 		thetaController.reset(currentPose.getRotation().getRadians(),
@@ -112,7 +112,7 @@ public class DriveAndAimAtPose extends Command {
 		if (currentDistance < driveController.getPositionTolerance())
 			driveVelocityScalar = 0.0; //if there, STOP.
 		lastSetpointTranslation = new Pose2d(targetPose,
-				currentPose.getTranslation().minus(targetPose).getAngle())
+				currentPose.getTranslation().minus(targetPose).getAngle().orElse(Rotation2d.ZERO))
 						.transformBy(GeomUtil.translationToTransform(
 								driveController.getSetpoint().position, 0.0))
 						.getTranslation();
@@ -131,7 +131,7 @@ public class DriveAndAimAtPose extends Command {
 		// Set the chassis speeds
 		// Command speeds
 		var driveVelocity = new Pose2d(new Translation2d(),
-				currentPose.getTranslation().minus(targetPose).getAngle())
+				currentPose.getTranslation().minus(targetPose).getAngle().orElse(Rotation2d.ZERO))
 						.transformBy(GeomUtil
 								.translationToTransform(driveVelocityScalar, 0.0))
 						.getTranslation(); //Calculate X and Y speeds from driveVelocity scalar.

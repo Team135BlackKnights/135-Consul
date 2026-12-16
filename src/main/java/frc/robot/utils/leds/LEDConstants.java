@@ -6,7 +6,7 @@ public class LEDConstants {
 	//Using doubles to prevent integer division
 	public static double
 	//The physical port where the LED strip is plugged in
-	ledPort = 9,
+	ledPort = 0,
 			//The number of LEDs in the PANELS (if there are multiple, they are daisy chained and MUST be the same dimensions)
 			ledColsInFrame = 16, ledRowsInFrame = 16, ledColsPerPanel = 16, ledRowsPerPanel = 16,
 			// amount of LEDs in the light trip

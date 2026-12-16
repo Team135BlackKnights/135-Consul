@@ -62,7 +62,7 @@ import java.util.Set;
 
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
@@ -70,7 +70,7 @@ import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.FileVersionException;
 
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -79,7 +79,6 @@ import org.wpilib.math.kinematics.MecanumDriveKinematics;
 import org.wpilib.driverstation.*;
 import org.wpilib.system.Filesystem;
 import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
@@ -111,7 +110,7 @@ public class RobotContainer {
 	public static DrivetrainS drivetrainS;
 	private static final LEDs leds = new LEDs();
 	public static LocalADStarAK pathFinder = new LocalADStarAK();
-	private final LoggedDashboardChooser<Command> autoChooser;
+	private final LoggedNetworkChooser<Command> autoChooser;
 	public static final LoggableTunedNumber humanPlayerWaitTime = new LoggableTunedNumber(
 			"AutoToggles/HumanPlayerWaitTime", .425, TuningConstants.isTuningMacros);
 	// [Map<String,>,]
@@ -150,9 +149,9 @@ public class RobotContainer {
 			rightBumperDrive = new JoystickButton(driveController, 6),
 			leftStickDrive = new JoystickButton(driveController, 9),
 			rightStickDrive = new JoystickButton(driveController, 10);
-	static Trigger driverPOVRight = new Trigger(() -> driveController.getPOV() == POVDirection.RIGHT);
-	static Trigger testDPadUp = new Trigger(() -> testingController.getPOV() == POVDirection.UP);
-	static Trigger testDPadDown = new Trigger(() -> testingController.getPOV() == POVDirection.DOWN);
+	static Trigger driverPOVRight = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.RIGHT);
+	static Trigger testDPadUp = new Trigger(() -> testingController.getHID().getPOV() == POVDirection.UP);
+	static Trigger testDPadDown = new Trigger(() -> testingController.getHID().getPOV() == POVDirection.DOWN);
 	static Trigger manipRightTrigger = new Trigger(
 			() -> (manipController.getRightTriggerAxis() > .25 && manipController.getRightTriggerAxis() < .75));
 	static Trigger manipRightTriggerFull = new Trigger(() -> (manipController.getRightTriggerAxis() > .75));
@@ -162,13 +161,13 @@ public class RobotContainer {
 	static Trigger manipLeftTrigger = new Trigger(
 			() -> (manipController.getLeftTriggerAxis() > .25 && manipController.getLeftTriggerAxis() < .75));
 	static Trigger manipLeftTriggerFull = new Trigger(() -> (manipController.getLeftTriggerAxis() > .75));
-	static Trigger manipPOVUp = new Trigger(() -> manipController.getPOV() == POVDirection.UP);
-	static Trigger driverPOVUp = new Trigger(() -> driveController.getPOV() == POVDirection.UP);
-	static Trigger driverPOVDown = new Trigger(() -> driveController.getPOV() == POVDirection.DOWN);
-	static Trigger driverPOVLeft = new Trigger(() -> driveController.getPOV() == POVDirection.LEFT);
-	static Trigger manipPOVRight = new Trigger(() -> manipController.getPOV() == POVDirection.RIGHT);
-	static Trigger manipPOVDown = new Trigger(() -> manipController.getPOV() == POVDirection.DOWN);
-	static Trigger manipPOVLeft = new Trigger(() -> manipController.getPOV() == POVDirection.LEFT);
+	static Trigger manipPOVUp = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.UP);
+	static Trigger driverPOVUp = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.UP);
+	static Trigger driverPOVDown = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.DOWN);
+	static Trigger driverPOVLeft = new Trigger(() -> driveController.getHID().getPOV() == POVDirection.LEFT);
+	static Trigger manipPOVRight = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.RIGHT);
+	static Trigger manipPOVDown = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.DOWN);
+	static Trigger manipPOVLeft = new Trigger(() -> manipController.getHID().getPOV() == POVDirection.LEFT);
 	static Trigger BranchOneScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch1Button());
 	static Trigger BranchTwoScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch2Button());
 	static Trigger BranchThreeScoreTrigger = new Trigger(() -> dsHIDHandler.getBranch3Button());
@@ -200,7 +199,6 @@ public class RobotContainer {
 	static Trigger forceResetReef = new Trigger(() -> dsHIDHandler.getResetReef());
 	static Trigger robotRed = new Trigger(() -> Robot.isRed);
 	public static int currentTest = 0;
-	public static String piConnection = "DISCONNECTED";
 	@AutoLogOutput(key = "RobotState/currentPath")
 	public static String currentPath = "";
 	public static Field2d field = new Field2d();
@@ -320,7 +318,7 @@ public class RobotContainer {
 
 						switch (DriveConstants.robotMotorController) {
 							case CTRE_ON_RIO:
-							case CTRE_ON_CANIVORE:
+							case CTRE_ON_SYSTEMCORE:
 								switch (DriveConstants.gyroType) {
 									case NAVX:
 										switch (DriveConstants.swerveModuleType) {
@@ -394,7 +392,7 @@ public class RobotContainer {
 					case TANK:
 						switch (DriveConstants.robotMotorController) {
 							case CTRE_ON_RIO:
-							case CTRE_ON_CANIVORE:
+							case CTRE_ON_SYSTEMCORE:
 
 								switch (DriveConstants.gyroType) {
 									case PIGEON:
@@ -425,7 +423,7 @@ public class RobotContainer {
 						switch (DriveConstants.robotMotorController) {
 
 							case CTRE_ON_RIO:
-							case CTRE_ON_CANIVORE:
+							case CTRE_ON_SYSTEMCORE:
 								switch (DriveConstants.gyroType) {
 									case PIGEON:
 										drivetrainS = new Mecanum(
@@ -596,7 +594,7 @@ public class RobotContainer {
 		CommandScheduler.getInstance().schedule(new PathfindingCommand(
 				new Pose2d(15.0, 4.0, Rotation2d.k180deg),
 				new PathConstraints(8, 11, 4, 4),
-				() -> new Pose2d(1.5, 4, Rotation2d.kZero),
+				() -> new Pose2d(1.5, 4, Rotation2d.ZERO),
 				ChassisVelocities::new,
 				(speeds, feedforwards) -> {
 				},
@@ -618,34 +616,34 @@ public class RobotContainer {
 		}
 		// Avoid scanning legacy .auto files that reference unsupported 2026 Choreo
 		// trajectories. Feature branches can add compatible autos to this chooser.
-		autoChooser = new LoggedDashboardChooser<>("Auto Routine");
-		autoChooser.addDefaultOption("DynamicPathing",
+		autoChooser = new LoggedNetworkChooser<>("Auto Routine");
+		addAutoOption(true, "DynamicPathing",
 				Commands.defer(() -> PosePlotterUtil.getAuto(), Set.of(drivetrainS)));
 		if (drivetrainS instanceof Swerve) {
 			Command orientBeforeData = ((Swerve) drivetrainS).orientModules(Swerve.getCircleOrientations());
-			autoChooser.addOption("Wheel Radius Characterization",
+			addAutoOption(false, "Wheel Radius Characterization",
 					orientBeforeData
 							.andThen(new WheelRadiusCharacterization(drivetrainS,
 									WheelRadiusCharacterization.Direction.CLOCKWISE))
 							.withName("DRIVE wheel radius characterization"));
 		} else {
-			autoChooser.addOption("Wheel Radius Characterization",
+			addAutoOption(false, "Wheel Radius Characterization",
 					new WheelRadiusCharacterization(drivetrainS,
 							WheelRadiusCharacterization.Direction.CLOCKWISE)
 							.withName("DRIVE wheel radius characterization"));
 		}
-		autoChooser.addOption("Drive Static Characterization",
+		addAutoOption(false, "Drive Static Characterization",
 				new StaticCharacterization(drivetrainS, drivetrainS::runCharacterization,
 						drivetrainS::getCharacterizationVelocity)
 						.finallyDo(drivetrainS::endCharacterization)
 						.withName("Drive Static Characterization"));
-		autoChooser.addOption("Drive FeedForward Characterization",
+		addAutoOption(false, "Drive FeedForward Characterization",
 				new FeedForwardCharacterization(drivetrainS, drivetrainS::runCharacterization,
 						drivetrainS::getCharacterizationVelocity, () -> false) // NEVER automatically end. MUST disable
 																				// to end.
 						.finallyDo(drivetrainS::endCharacterization)
 						.withName("Drive FeedForward Characterization"));
-		SmartDashboard.putData(field);
+		org.wpilib.tunable.Tunables.publish("SmartDashboard/Field", field);
 		// Store the last known value of autoChooser.get()
 
 		new Thread(() -> {
@@ -712,7 +710,9 @@ public class RobotContainer {
 		aButtonDrive.whileTrue(
 				Commands.defer(() -> PathFinder.goToPose(GeomUtil.apply(new Pose2d(8,3.5,Rotation2d.fromDegrees(-45)),false),() -> DriveConstants.pathConstraints, drivetrainS, false, 2, .5, .05),
 						Set.of(drivetrainS))); //3.5,4
-		// AutoPilot binding is disabled until a 2027-compatible vendordep is published.
+		bButtonDrive.whileTrue(PathFinder.goToAutoPilotPose(pathFinder,
+				new frc.robot.utils.autopilot.APTarget(GeomUtil.apply(new Pose2d(8, 3.5, Rotation2d.fromDegrees(-45)), false)),
+				drivetrainS, () -> DriveConstants.pathConstraints, 1, .02));
 		/*
 		 * yButtonDrive.whileTrue(superStructure.updateMacroAlgaeGrab(()
 		 * ->false).andThen(Commands.defer(superStructure.scoreAt(xboxPosition, true,
@@ -780,7 +780,7 @@ public class RobotContainer {
 			  System.out.println("Creating Algae");
 			  fieldSimulation.addGamePiece(new
 			  Reefscape2025FieldObjects.AlgaeBallOnManipulator(
-			  Logger.getTimestamp(), 999,
+			  frc.robot.utils.maths.TimeUtil.getLogTimeSeconds(), 999,
 			  fieldSimulation.getMainDriveSimulation().getPose3d()));
 			  } catch (Exception e) {
 			  System.out.println("Failed to Create Algae");
@@ -813,8 +813,16 @@ public class RobotContainer {
 		return autoChooser.get();
 	}
 
+	private final java.util.Map<Command, String> autoNames = new java.util.IdentityHashMap<>();
+
+	private void addAutoOption(boolean isDefault, String name, Command command) {
+		autoNames.put(command, name);
+		if (isDefault) autoChooser.addDefault(name, command);
+		else autoChooser.add(name, command);
+	}
+
 	public String getAutoName() {
-		return autoChooser.getSendableChooser().getSelected();
+		return autoNames.get(autoChooser.get());
 	}
 
 	/**
@@ -833,7 +841,7 @@ public class RobotContainer {
 		for (SubsystemChecker subsystem : getAllSubsystems()) {
 			subsystem.setupSystemCheck();
 		}
-		SmartDashboard.putData("SystemStatus/AllSystemsCheck", allSystemsCheck());
+		org.wpilib.tunable.Tunables.publish("SmartDashboard/SystemStatus/AllSystemsCheck", allSystemsCheck());
 	}
 
 	/**

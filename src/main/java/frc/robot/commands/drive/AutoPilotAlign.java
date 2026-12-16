@@ -7,8 +7,8 @@ import org.littletonrobotics.junction.Logger;
 
 import com.pathplanner.lib.path.GoalEndState;
 import com.pathplanner.lib.path.PathConstraints;
-import com.therekrab.autopilot.APTarget;
-import com.therekrab.autopilot.Autopilot.APResult;
+import frc.robot.utils.autopilot.APTarget;
+import frc.robot.utils.autopilot.Autopilot.APResult;
 
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.geometry.Pose2d;
@@ -21,7 +21,6 @@ import org.wpilib.command2.Command;
 import frc.robot.RobotContainer;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.drive.DrivetrainS;
-import frc.robot.subsystems.drive.FastSwerve.Swerve;
 import frc.robot.utils.GeomUtil;
 import frc.robot.utils.LoggableTunedNumber;
 import frc.robot.utils.TriConsumer;
@@ -48,6 +47,7 @@ public class AutoPilotAlign extends Command {
     private boolean isFinished = false;
     private AimToRotation thetaControllerCommand;
     private Rotation2d desiredRotation;
+    private frc.robot.utils.autopilot.Autopilot autopilot;
     private boolean currentlyCloseToTrench = false;
 
     private final static LoggableTunedNumber trenchCircleDistance = new LoggableTunedNumber("AutoPilot/TrenchCircleDistance", 2.0, TuningConstants.isTuningMacros);
@@ -64,6 +64,8 @@ public class AutoPilotAlign extends Command {
     @Override
     public void initialize() {
         isFinished = false;
+        currentlyCloseToTrench = false;
+        autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kFastProfile);
         RobotContainer.userDrive = false;
 
         desiredRotation = m_drivetrain.getRotation2d();
@@ -110,14 +112,14 @@ public class AutoPilotAlign extends Command {
                 maskedRot);
         //if the robot pose is within a trench of 2 meters, we use the Tight profile, otherwise, we use the fast profile
         if (closeToATrench() && !currentlyCloseToTrench)  {
-            ((Swerve)m_drivetrain).updateAutoProfile(DriveConstants.AutopilotConstants.kTightProfile);
+            autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kTightProfile);
             System.out.println("Using tight profile");
             currentlyCloseToTrench = true;
         } else if (!closeToATrench() && currentlyCloseToTrench) {
-            ((Swerve)m_drivetrain).updateAutoProfile(DriveConstants.AutopilotConstants.kFastProfile);
+            autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kFastProfile);
             currentlyCloseToTrench = false;
         }
-        APResult out = ((Swerve)m_drivetrain).autopilot.calculate(maskedPose, maskedRobotRelative, activeTarget);
+        APResult out = autopilot.calculate(maskedPose, maskedRobotRelative, activeTarget);
 
         ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(out.vx().baseUnitMagnitude(),
                 out.vy().baseUnitMagnitude(), 0.0);
@@ -133,7 +135,7 @@ public class AutoPilotAlign extends Command {
                 .setChassisVelocities(robotRelativeFromField.plus(new ChassisVelocities(0, 0, RobotContainer.angularSpeed)));
         Logger.recordOutput("RobotState/ActiveAutopilotTarget", activeTarget.getReference());
         Logger.recordOutput("RobotState/EndAutopilotTarget", m_finalTarget.getReference());
-        if (((Swerve)m_drivetrain).autopilot.atTarget(m_drivetrain.getPose(), m_finalTarget) && thetaControllerCommand.atGoal()) {
+        if (autopilot.atTarget(m_drivetrain.getPose(), m_finalTarget) && thetaControllerCommand.atGoal()) {
             isFinished = true;
         }
     }
@@ -222,7 +224,7 @@ public class AutoPilotAlign extends Command {
         }
         Translation2d dir = path.get(Math.min(bestIdx + 1, path.size() - 1)).getTranslation()
                 .minus(path.get(bestIdx).getTranslation());
-        return dir.getAngle();
+        return dir.getAngle().orElse(Rotation2d.ZERO);
     }
 
     private APTarget makeAPTargetFromPose(Pose2d lookaheadPose, Optional<Rotation2d> entryAngle, APTarget fallback) {
