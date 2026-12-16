@@ -1,8 +1,8 @@
 package frc.robot.subsystems.solenoid;
 
-import org.wpilib.command2.InstantCommand;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Mechanism;
 import frc.robot.utils.solenoid.SolenoidConstants;
 import org.wpilib.hardware.pneumatic.Solenoid;
 import org.wpilib.system.Timer;
@@ -10,7 +10,7 @@ import org.wpilib.hardware.pneumatic.DoubleSolenoid.Value;
 import org.wpilib.hardware.pneumatic.DoubleSolenoid;
 import org.wpilib.hardware.pneumatic.PneumaticsModuleType;
 
-public class SolenoidS extends SubsystemBase { //nothing to check
+public class SolenoidS implements Mechanism { //nothing to check
 	public static Solenoid singleSolenoid;
 	public static DoubleSolenoid doubleSolenoid;
 	public static double oscillationTime = .1;
@@ -22,6 +22,7 @@ public class SolenoidS extends SubsystemBase { //nothing to check
 	 * single-action and a double-action solenoid. Also works in sim
 	 */
 	public SolenoidS() {
+		getRegisteredScheduler().addPeriodic(this::periodic);
 		singleSolenoid = new Solenoid(frc.robot.utils.drive.DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH,
 				SolenoidConstants.singleActingSolenoidChannel);
 		doubleSolenoid = new DoubleSolenoid(frc.robot.utils.drive.DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH,
@@ -63,21 +64,29 @@ public class SolenoidS extends SubsystemBase { //nothing to check
 		return doubleSolenoid.get();
 	}
 	public void goToValue(double heightInTime,boolean isDouble){
-		CommandScheduler.getInstance().schedule(new InstantCommand(() -> {
-			Timer timer = new Timer();
-			while (timer.get() < heightInTime){
-				if (isDouble){
-					doubleSolenoid.set(Value.FORWARD);
-				}else{
-					singleSolenoid.set(true);
-				}
+		Scheduler.getDefault().schedule(moveFor(heightInTime, isDouble));
+	}
+
+	public Command moveFor(double seconds, boolean isDouble) {
+		if (!Double.isFinite(seconds) || seconds < 0) throw new IllegalArgumentException("Invalid duration");
+		return run(c -> {
+			if (isDouble) {
+				pulseDouble = false;
+				doubleSolenoid.set(Value.FORWARD);
+			} else {
+				pulseSingle = false;
+				singleSolenoid.set(true);
 			}
-			if(isDouble){
-				SolenoidS.pulseDouble = true;
-			}else{
-				SolenoidS.pulseSingle = true;
-			}
-		}, this));
+			c.wait(org.wpilib.units.Units.Seconds.of(seconds));
+			if (isDouble) pulseDouble = true;
+			else pulseSingle = true;
+		}).whenCanceled(this::stopPulses).named("Timed solenoid");
+	}
+
+	private void stopPulses() {
+		pulseSingle = pulseDouble = false;
+		doubleSolenoid.set(Value.OFF);
+		singleSolenoid.set(false);
 	}
 	public void stopSinglePulse(){
 		pulseSingle = false;
@@ -87,7 +96,6 @@ public class SolenoidS extends SubsystemBase { //nothing to check
 	}
     private final frc.robot.utils.LoopProfile profile = new frc.robot.utils.LoopProfile();
 
-    @Override
     public void periodic() {
         long start = System.nanoTime();
         try {
@@ -98,6 +106,10 @@ public class SolenoidS extends SubsystemBase { //nothing to check
     }
 
     private void updatePulses() {
+		if (org.wpilib.driverstation.RobotState.isDisabled()) {
+			stopPulses();
+			return;
+		}
 		double currentTime = Timer.getTimestamp();
 		if (currentTime - lastSingle > oscillationTime && pulseSingle){
 			lastSingle = currentTime;

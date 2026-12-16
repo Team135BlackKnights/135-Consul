@@ -1,9 +1,12 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.drive.DrivetrainS;
@@ -13,7 +16,24 @@ import frc.robot.utils.drive.DriveConstants;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
 
-public class WheelRadiusCharacterization extends Command {
+public class WheelRadiusCharacterization implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "WheelRadiusCharacterization"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
   private static LoggableTunedNumber characterizationSpeed =
       new LoggableTunedNumber("WheelRadiusCharacterization/SpeedRadsPerSec", 0.25, TuningConstants.isTuningCharacterization);
   private static final DoubleSupplier gyroYawRadsSupplier =
@@ -47,11 +67,10 @@ public class WheelRadiusCharacterization extends Command {
   public WheelRadiusCharacterization(DrivetrainS drive, Direction omegaDirection) {
     this.drive = drive;
     this.omegaDirection = omegaDirection;
-    addRequirements(drive);
+    requirements = Set.of(drive);
   }
 
-  @Override
-  public void initialize() {
+  private void reset() {
     // Reset
     lastGyroYawRads = gyroYawRadsSupplier.getAsDouble();
     accumGyroYawRads = 0.0;
@@ -61,8 +80,7 @@ public class WheelRadiusCharacterization extends Command {
     omegaLimiter.reset(0);
   }
 
-  @Override
-  public void execute() {
+  private void update() {
     // Run drive at velocity
     drive.runWheelRadiusCharacterization(
         omegaLimiter.calculate(omegaDirection.value * characterizationSpeed.get()));
@@ -86,7 +104,7 @@ public class WheelRadiusCharacterization extends Command {
   }
 
   @Override
-  public void end(boolean interrupted) {
+	public void onExit() {
     drive.stopModules();
     if (Math.abs(accumGyroYawRads) <= Math.PI * 2.0) {
       System.out.println("Not enough data for characterization");

@@ -2,30 +2,23 @@ package frc.robot.utils.Touchboard;
 
 import com.google.gson.Gson;
 
-import org.wpilib.networktables.NetworkTable;
-import org.wpilib.networktables.NetworkTableInstance;
-import org.wpilib.networktables.StringSubscriber;
 
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 
 import java.util.Optional;
 import java.util.function.Supplier;
 
 public class PosePlotterUtil {
-  private static final NetworkTableInstance inst = NetworkTableInstance.getDefault();
-  private static final NetworkTable datatable = inst.getTable("touchboard");
-
+  private static final org.littletonrobotics.junction.networktables.LoggedNetworkString sub =
+      new org.littletonrobotics.junction.networktables.LoggedNetworkString("/touchboard/posePlotterFinalString", "NA");
   private static String fallback = "NA";
-  private static final StringSubscriber sub =
-      datatable.getStringTopic("posePlotterFinalString").subscribe(fallback);
 
   private static final Gson GSON = new Gson();
 
-  private static Command storedAuto = Commands.none();
+  private static Command storedAuto = Command.noRequirements(c -> {}).named("Do nothing");
 
   public static String getAutoString() {
-    return sub.get();
+    return "NA".equals(sub.get()) ? fallback : sub.get();
   }
 
   public static void setFallbackAuto(String defaultValue) {
@@ -35,7 +28,7 @@ public class PosePlotterUtil {
 
   /** 200=good JSON-ish, 204=unset, 404=NA */
   public static int stringStatus() {
-    String s = normalizeJsonString(sub.get());
+    String s = normalizeJsonString(getAutoString());
     if (s == null || s.isEmpty() || "unset".equals(s)) return 204;
     if ("NA".equals(s)) return 404;
     return 200;
@@ -43,7 +36,7 @@ public class PosePlotterUtil {
 
   /** Parse plan if possible */
   public static Optional<TouchboardAutoPlan> tryGetPlan() {
-    String norm = normalizeJsonString(sub.get());
+    String norm = normalizeJsonString(getAutoString());
     if (norm == null || norm.isEmpty() || "NA".equals(norm) || "unset".equals(norm)) {
       return Optional.empty();
     }

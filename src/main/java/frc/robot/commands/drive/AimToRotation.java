@@ -1,12 +1,15 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.filter.MedianFilter;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.drive.DrivetrainS;
@@ -23,7 +26,23 @@ import org.littletonrobotics.junction.Logger;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import com.pathplanner.lib.path.PathConstraints;
 
-public class AimToRotation extends Command {
+public class AimToRotation implements Command {
+
+	@Override
+	public String name() { return "AimToRotation"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(DrivetrainS.headingFeedback); }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
 	private static final LoggableTunedNumber kP = new LoggableTunedNumber("HeadingController/kP", 6, TuningConstants.isTuningMacros);
 	private static final LoggableTunedNumber kD = new LoggableTunedNumber("HeadingController/kD", .2, TuningConstants.isTuningMacros);
 	private static final LoggableTunedNumber toleranceDegrees = new LoggableTunedNumber(
@@ -85,9 +104,7 @@ public class AimToRotation extends Command {
 		this.goalHeadingSupplier = goalHeadingSupplier;
 		this.drive = drive;
 		this.filter = new MedianFilter(5);
-		controller.reset(
-				drive.getLookAheadPose().getRotation().getRadians(),
-				drive.getFieldVelocity().dtheta);
+
 	}
 	public void updateConstraints(PathConstraints constraints) {
 		controller.setConstraints(new TrapezoidProfile.Constraints(constraints.maxAngularVelocityRadPerSec(), constraints.maxAngularAccelerationRadPerSecSq()));
@@ -95,12 +112,12 @@ public class AimToRotation extends Command {
 	private double getOutput(){
 		return output;
 	}
-	@Override
-	public void execute() {
+	public void update() {
 		// Update controller
 		controller.setPID(kP.get(), 0, kD.get());
 		controller.setTolerance(Units.degreesToRadians(toleranceDegrees.get()));
 		double targetRads = filter.calculate(goalHeadingSupplier.get().getRadians());
+		RobotContainer.angleOverrider = Optional.of(new Rotation2d(targetRads));
 		output = controller.calculate(
 				drive.getLookAheadPose().getRotation().getRadians(),
 				targetRads);
@@ -109,7 +126,7 @@ public class AimToRotation extends Command {
 		Logger.recordOutput("Drive/HeadingController/HeadingError", controller.getPositionError());
 		if (Math.abs(output) < toleranceMinSpeed.get()){
 			output = 0;
-		} 
+		}
 		Logger.recordOutput("Drive/HeadingController/Output Rad/s After Deadband", output);
 
 		PPHolonomicDriveController.overrideRotationFeedback(this::getOutput);
@@ -121,20 +138,17 @@ public class AimToRotation extends Command {
 	public boolean atGoal() {
 		return controller.atGoal();
 	}
-	@Override
-	public void initialize() {
+	public void reset() {
+		filter.reset();
+		controller.reset(drive.getLookAheadPose().getRotation().getRadians(), drive.getFieldVelocity().dtheta);
 		RobotContainer.currentPath = "AIMTOROTATION";
 	}
 	@Override
-	public void end(boolean interrupted) {
+	public void onExit() {
 		RobotContainer.currentPath = "";
 		RobotContainer.angleOverrider = Optional.empty();
 		RobotContainer.angularSpeed = 0;
 		PPHolonomicDriveController.clearRotationFeedbackOverride();
-	}
-	@Override
-	public boolean isFinished() {
-		return false;
 	}
 
 }

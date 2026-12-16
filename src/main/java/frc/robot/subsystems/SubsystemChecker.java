@@ -7,9 +7,8 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.revrobotics.spark.SparkBase;
 import org.wpilib.system.Timer;
 import org.wpilib.hardware.motor.PWMMotorController;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
 import frc.robot.Robot;
 import frc.robot.utils.selfCheck.*;
 import frc.robot.utils.selfCheck.drive.SelfCheckingCANCoder;
@@ -22,10 +21,12 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.littletonrobotics.junction.Logger;
 
-public abstract class SubsystemChecker extends SubsystemBase {
+public abstract class SubsystemChecker implements Mechanism {
+	private String name = getClass().getSimpleName();
+	@Override
+	public String getName() { return name; }
     protected final frc.robot.utils.LoopProfile profile = new frc.robot.utils.LoopProfile();
 
-    @Override
     public final void periodic() {
         long start = System.nanoTime();
         try {
@@ -54,30 +55,35 @@ public abstract class SubsystemChecker extends SubsystemBase {
 	}
 
 	public SubsystemChecker(String name) {
-		this.setName(name);
+		this.name = name;
 		this.statusTable = "SystemStatus/" + name;
 		checkErrors = true;
 		setupCallbacks();
 	}
 	public void setupSystemCheck(){
-		Command systemCheck = getSystemCheckCommand();
-		systemCheck.setName(getName() + "Check");
-		org.wpilib.tunable.Tunables.publish("SmartDashboard/" + statusTable + "/SystemCheck", systemCheck);
+		publishCheck(statusTable + "/SystemCheck", getSystemCheckCommand());
 		Logger.recordOutput(statusTable + "/CheckRan", false);
+	}
+
+	public static void publishCheck(String key, Command command) {
+		var button = new org.littletonrobotics.junction.networktables.LoggedNetworkBoolean("/SmartDashboard/" + key, false);
+		new org.wpilib.command3.Trigger(button::get)
+				.and(org.wpilib.driverstation.RobotState::isUtilityEnabled)
+				.whileTrue(command);
 	}
 	/**
 	 * Do not call before all systems are set up, as they make sure they aren't in bad states.
 	 * @return
 	 */
 	public Command getSystemCheckCommand() {
-		return Commands.sequence(Commands.runOnce(() -> {
+		return run(c -> {
 			Logger.recordOutput(statusTable + "/CheckRan", false);
 			clearFaults();
 			publishStatus(true);
-		}), systemCheckCommand(), Commands.runOnce(() -> {
+			c.await(systemCheckCommand());
 			publishStatus(true);
 			Logger.recordOutput(statusTable + "/CheckRan", true);
-		}));
+		}).named(getName() + "Check");
 	}
 
 	public abstract List<ParentDevice> getOrchestraDevices();
@@ -89,6 +95,7 @@ public abstract class SubsystemChecker extends SubsystemBase {
 	public abstract void setCurrentLimit(int amps);
 
 	private void setupCallbacks() {
+		getRegisteredScheduler().addPeriodic(this::periodic);
 		Robot.addPeriodic(() -> checkForFaults(false), 0.5);
 		Robot.addPeriodic(() -> publishStatus(false), 1.5);
 	}
