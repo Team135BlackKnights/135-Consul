@@ -31,8 +31,7 @@ import org.wpilib.math.kinematics.MecanumDriveWheelPositions;
 import org.wpilib.math.kinematics.MecanumDriveWheelVelocities;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Robot;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.SubsystemChecker;
@@ -41,7 +40,6 @@ import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.drive.LocalADStarAK;
 import frc.robot.utils.drive.Position;
 import frc.robot.utils.selfCheck.SelfChecking;
-import frc.robot.utils.vision.VisionConstants;
 
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
@@ -101,7 +99,7 @@ public class Mecanum extends SubsystemChecker implements DrivetrainS {
 				this::getChassisVelocities, this::setPathplannerChassisVelocities,
 				DriveConstants.mainController,
 				DriveConstants.mainConfig,
-				() -> Robot.isRed, this);
+				() -> Robot.isRed);
 
 		for (int i = 0; i < 3; ++i) {
 			qStdDevs.set(i, 0, Math.pow(
@@ -457,7 +455,7 @@ public class Mecanum extends SubsystemChecker implements DrivetrainS {
 	public double getCharacterizationVelocity() {
 		ChassisVelocities chassisSpeeds = getChassisVelocities();
 		return Math.sqrt(Math.pow(chassisSpeeds.vx, 2) + Math.pow(chassisSpeeds.vy, 2) + Math.pow(getChassisVelocities().omega * WHEEL_RADIUS, 2));
-	
+
 	}
 
 	private void registerSelfCheckHardware() {
@@ -501,22 +499,23 @@ public class Mecanum extends SubsystemChecker implements DrivetrainS {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands.sequence(
-				run(() -> setChassisVelocities(new ChassisVelocities(0, 0, 0.5)))
-						.withTimeout(2.0),
-				run(() -> setChassisVelocities(new ChassisVelocities(0, 0, -0.5)))
-						.withTimeout(2.0),
-				run(() -> setChassisVelocities(new ChassisVelocities(1, 0, 0)))
-						.withTimeout(1.0),
-				runOnce(() -> {
+		var steps = Command.sequence(
+				runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(0, 0, 0.5)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+				runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(0, 0, -0.5)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+				runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(1, 0, 0)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(1.0)),
+				run(c -> {
 					if (getChassisVelocities().vx > 1.2
 							|| getChassisVelocities().vx < .8) {
 						addFault(
 								"[System Check] Forward speed did not reah target speed in time.",
 								false, true);
 					}
-				})).until(() -> !getFaults().isEmpty()).andThen(
-						runOnce(() -> setChassisVelocities(new ChassisVelocities(0, 0, 0))));
+				 }).named("Check motion"))
+				.until(() -> !getFaults().isEmpty()).named("Drive checks");
+		return run(c -> c.await(steps)).whenExited(this::stopModules).named("Check drivetrain");
 	}
 
 	@Override

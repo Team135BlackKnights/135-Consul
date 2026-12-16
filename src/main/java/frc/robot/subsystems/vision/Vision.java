@@ -31,8 +31,7 @@ import org.wpilib.math.util.Units;
 import org.wpilib.util.Alert;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants;
 import frc.robot.RobotContainer;
 import frc.robot.Constants.Mode;
@@ -42,7 +41,6 @@ import frc.robot.subsystems.vision.VisionIO.CameraID;
 import frc.robot.subsystems.vision.VisionIO.PoseObservation;
 import frc.robot.subsystems.vision.VisionIO.TargetObservation;
 import frc.robot.utils.GeomUtil;
-import frc.robot.utils.CompetitionFieldUtils.Simulation.CompetitionFieldSimulation;
 import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.maths.TimeUtil;
 import frc.robot.utils.selfCheck.SelfChecking;
@@ -1069,7 +1067,7 @@ public class Vision extends SubsystemChecker {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands.none();
+		return Command.noRequirements(c -> {}).named("Do nothing");
 	}
 
 	@Override

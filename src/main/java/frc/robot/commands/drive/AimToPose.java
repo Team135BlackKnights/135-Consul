@@ -1,11 +1,14 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.drive.DrivetrainS;
@@ -20,12 +23,27 @@ import org.littletonrobotics.junction.Logger;
 
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 
-public class AimToPose extends Command {
+public class AimToPose implements Command {
+
+	@Override
+	public String name() { return "AimToPose"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(DrivetrainS.headingFeedback); }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
 	private final DrivetrainS drive;
 	private final Supplier<Pose2d> poseSupplier;
 	private final GeomUtil.ApproachDirection approachDirection;
-	private final ProfiledPIDController thetaController = new ProfiledPIDController(
-			0.0, 0.0, 0.0, new TrapezoidProfile.Constraints(0.0, 0.0), .02);
+	private final ProfiledPIDController thetaController;
 	// Allow live updating via LoggableTunedNumbers
 	private static final LoggableTunedNumber thetaKp = new LoggableTunedNumber(
 			"AimToPose/ThetaKp", 2.5, TuningConstants.isTuningMacros);
@@ -51,21 +69,21 @@ public class AimToPose extends Command {
 		this.drive = drive;
 		this.poseSupplier = poseSupplier;
 		this.approachDirection = approachDirection;
+		thetaController = new ProfiledPIDController(thetaKp.get(), 0, thetaKd.get(),
+				new TrapezoidProfile.Constraints(thetaMaxVelocitySlow.get(), 25), .02);
 		thetaController.enableContinuousInput(-Math.PI, Math.PI);
 	}
 
-	@Override
-	public void initialize() {
+	private void reset() {
 		// Reset the controller
 		Pose2d currentPose = drive.getLookAheadPose();
 		thetaController.reset(currentPose.getRotation().getRadians(),
-				drive.getRotation2d().getRadians());
+				drive.getFieldVelocity().dtheta);
 		drive.changeDeadband(.02); // Make sure the commands aren't trying to move tiny movements when the drivetrain won't allow it
 		RobotContainer.currentPath = "AIMTOPOSE";
 	}
 
-	@Override
-	public void execute() {
+	private void update() {
 		// Update from tunable numbers
 		LoggableTunedNumber.ifChanged(hashCode(), () -> {
 			thetaController.setP(thetaKp.get());
@@ -92,11 +110,11 @@ public class AimToPose extends Command {
 		Logger.recordOutput("Drive/HeadingController/ThetaVelocity", thetaVelocity);
 		PPHolonomicDriveController.overrideRotationFeedback(() -> thetaVelocity);
 		RobotContainer.angularSpeed = thetaVelocity;
-		
+
 	}
 
 	@Override
-	public void end(boolean interrupted) {
+	public void onExit() {
 		RobotContainer.currentPath = "";
 		RobotContainer.angleOverrider = Optional.empty();
 		PPHolonomicDriveController.clearRotationFeedbackOverride();
@@ -104,7 +122,4 @@ public class AimToPose extends Command {
 		drive.changeDeadband(DriveConstants.DriverConstants.kDeadband); // Go back to normal deadband
 		//drive.stopModules();
 	}
-
-	@Override
-	public boolean isFinished() { return false; }
 }

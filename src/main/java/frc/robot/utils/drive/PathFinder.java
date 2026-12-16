@@ -6,7 +6,6 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import org.json.simple.JSONArray;
@@ -14,7 +13,6 @@ import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 
-import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.FileVersionException;
@@ -23,8 +21,7 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.system.Filesystem;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.utils.autopilot.APTarget;
 import frc.robot.commands.drive.AutoPilotAlign;
@@ -52,14 +49,17 @@ public class PathFinder {
         var approach = new AutoPilotAlign(planner, target, drive, 2);
         return switch (finish) {
             case APPROXIMATE -> approach.finishAt(tolerance, false, constraints);
-            case PRECISE -> approach.finishAt(Math.max(beelineMeters, tolerance), false, constraints)
-                    .andThen(new DriveAndAimToRotation(drive, target.getReference(), constraints, tolerance))
-                    .finallyDo(interrupted -> drive.stopModules());
+            case PRECISE -> drive.run(c -> {
+                c.await(approach.finishAt(Math.max(beelineMeters, tolerance), false, constraints));
+                c.await(new DriveAndAimToRotation(drive, target.getReference(), constraints, tolerance));
+            }).whenExited(drive::stopModules).named("Precise alignment");
             case CONTINUE_THROUGH -> {
-                if (next == null || !next.getRequirements().contains(drive) || !(target.getVelocity() > 0))
+                if (next == null || !next.requires(drive) || !(target.getVelocity() > 0))
                     throw new IllegalArgumentException("A moving target and following drive command are required");
-                yield approach.finishAt(tolerance, true, constraints).andThen(next)
-                        .finallyDo(interrupted -> drive.stopModules());
+                yield Command.requiring(next.requirements()).executing(c -> {
+                    c.await(approach.finishAt(tolerance, true, constraints));
+                    c.await(next);
+                }).whenExited(drive::stopModules).named("Moving handoff");
             }
         };
     }
@@ -67,7 +67,7 @@ public class PathFinder {
     /**
 	 * Goes to a given pose with the speed constraints, and will ALWAYS end
 	 * facing the given degree.
-	 * 
+	 *
 	 * @param pose        desired end position, already on the correct side.
 	 * @param constraints PathConstraints containing max speeds and velocities
 	 * @param drive       drivetrain type.
@@ -76,47 +76,29 @@ public class PathFinder {
 	public static Command goToPose(Pose2d pose,
 			Supplier<PathConstraints> constraints, DrivetrainS drive,
 			boolean isAuto, double endVelocity, double tolerance, double innerTolerance) {
-		if (isAuto) { // skip accuracy for speed
+		return drive.run(c -> {
+			var path = PathPlannerAdapter.pathfind(drive, pose, constraints.get(), endVelocity);
+			if (isAuto) {
+				c.await(path);
+			} else {
+				c.await(path.until(() -> drive.getPose().getTranslation().getDistance(pose.getTranslation()) < tolerance)
+						.named("Approach"));
+				c.await(new DriveAndAimToRotation(drive, pose, constraints, innerTolerance)
+						.until(() -> drive.getPose().getTranslation().getDistance(pose.getTranslation()) < innerTolerance)
+						.named("Fine alignment"));
+			}
+		}).whenExited(PathFinder::clearTarget).whenCanceled(drive::stopModules).named("Go to pose");
+	}
 
-			return AutoBuilder.pathfindToPose(pose, constraints.get(), endVelocity)
-					/*
-					 * Commands.defer(() -> {
-					 * return AutoBuilder.pathfindToPose(pose, constraints.get(), endVelocity);
-					 * }, Set.of(drive))
-					 */
-					.finallyDo(() -> {
-						RobotContainer.field.getObject("target pose")
-								.setPose(new Pose2d(-50, -50, new Rotation2d()));
-						RobotContainer.closestChoreoPath = "";
-						// CommandScheduler.getInstance().cancel(currentlyRunningCommand);
-						// CommandScheduler.getInstance().removeComposedCommand(currentlyRunningCommand);
-					}); // the void
-
-		}
-		return Commands.defer(() -> {
-			return AutoBuilder.pathfindToPose(pose, constraints.get(), endVelocity);
-		}, Set.of(drive))
-				.until(
-						() -> drive.getPose().getTranslation()
-								.getDistance(pose.getTranslation()) < tolerance)
-				.andThen(
-						new DriveAndAimToRotation(drive, pose, constraints))
-				.until(
-						() -> drive.getPose().getTranslation()
-								.getDistance(pose.getTranslation()) < innerTolerance)
-				.finallyDo(() -> {
-					RobotContainer.field.getObject("target pose")
-							.setPose(new Pose2d(-50, -50, new Rotation2d()));
-					RobotContainer.closestChoreoPath = "";
-					// CommandScheduler.getInstance().cancel(currentlyRunningCommand);
-					// CommandScheduler.getInstance().removeComposedCommand(currentlyRunningCommand);
-				}); // the void
+	private static void clearTarget() {
+		RobotContainer.field.getObject("target pose").setPose(new Pose2d(-50, -50, new Rotation2d()));
+		RobotContainer.closestChoreoPath = "";
 	}
 
 	/**
 	 * Goes to a given line with the speed constraints, and will ALWAYS end
 	 * facing the given degree.
-	 * 
+	 *
 	 * @param pose        desired end line
 	 * @param constraints PathConstraints containing max speeds and velocities
 	 * @param drive       drivetrain type.
@@ -128,29 +110,21 @@ public class PathFinder {
 			Supplier<PathConstraints> constraints, Supplier<String> corner) {
 		Supplier<Translation2d> goalPoint = () -> DriveToLine.getClosestPoint(drive.getPose().getTranslation(),
 				pointA.get(), pointB.get());
-		return Commands.defer(() -> {
-			return AutoBuilder
-					.pathfindToPose(new Pose2d(goalPoint.get(), rotationGoal.get()), constraints.get(), 0);
-		}, Set.of(drive))
-				.until(() -> RobotContainer.drivetrainS.getLookAheadPose().getTranslation()
-						.getDistance(goalPoint.get()) < outerTolerance)
-				.andThen(new DriveToLine(drive, pointA, pointB, innerTolerance, humanPlayerWaitTime, rotationGoal,
-						() -> ""))
-				.finallyDo(() -> {
-					RobotContainer.field.getObject("target pose")
-							.setPose(new Pose2d(-50, -50, new Rotation2d()));
-					RobotContainer.closestChoreoPath = "";
-					// force drive to be un required
-					//// CommandScheduler.getInstance().cancel(currentlyRunningCommand);
-					// CommandScheduler.getInstance().removeComposedCommand(currentlyLineFollowingCommand);
-				}); // the void
-
+		return drive.run(c -> {
+			var path = PathPlannerAdapter.pathfind(drive, new Pose2d(goalPoint.get(), rotationGoal.get()), constraints.get(), 0);
+			c.await(path.until(() -> drive.getLookAheadPose().getTranslation().getDistance(goalPoint.get()) < outerTolerance)
+					.named("Approach line"));
+			c.await(new DriveToLine(drive, pointA, pointB, innerTolerance, humanPlayerWaitTime, rotationGoal, corner));
+		}).whenExited(() -> {
+			drive.stopModules();
+			clearTarget();
+		}).named("Go to line");
 	}
 
 	/**
 	 * Goes to a given line with the speed constraints, and will ALWAYS end
 	 * facing the given degree.
-	 * 
+	 *
 	 * @param pose        desired end line
 	 * @param constraints PathConstraints containing max speeds and velocities
 	 * @param drive       drivetrain type.
@@ -160,19 +134,9 @@ public class PathFinder {
 			double outerTolerance, Supplier<Rotation2d> rotationGoal, Supplier<PathConstraints> constraints) {
 		Supplier<Translation2d> goalPoint = () -> DriveToLine.getClosestPoint(drive.getPose().getTranslation(),
 				pointA.get(), pointB.get());
-		return Commands.defer(() -> {
-			return AutoBuilder
-					.pathfindToPose(new Pose2d(goalPoint.get(), rotationGoal.get()), constraints.get(), 0);
-		}, Set.of(drive))
-				.finallyDo(() -> {
-					RobotContainer.field.getObject("target pose")
-							.setPose(new Pose2d(-50, -50, new Rotation2d()));
-					RobotContainer.closestChoreoPath = "";
-					// force drive to be un required
-					// CommandScheduler.getInstance().cancel(currentlyRunningCommand);
-					// CommandScheduler.getInstance().removeComposedCommand(currentlyLineFollowingCommand);
-				}); // the void
-
+		return drive.run(c -> c.await(PathPlannerAdapter.pathfind(drive,
+				new Pose2d(goalPoint.get(), rotationGoal.get()), constraints.get(), 0)))
+				.whenExited(PathFinder::clearTarget).whenCanceled(drive::stopModules).named("Approach line");
 	}
 
 	public static List<Pose2d> parseAutoToPose2dList(String autoFileName) {

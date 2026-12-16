@@ -1,5 +1,8 @@
 package frc.robot.commands.drive.vision;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import java.util.Optional;
 
 import org.littletonrobotics.junction.Logger;
@@ -14,7 +17,7 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.Units;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.Robot;
 import frc.robot.RobotContainer;
 import frc.robot.Constants.GeometryConstants;
@@ -31,7 +34,25 @@ import frc.robot.utils.vision.VisionConstants;
 import frc.robot.subsystems.vision.VisionIO.CameraID;
 import frc.robot.subsystems.vision.VisionIO.ObjDetectTxyObservation;
 
-public class AimToObject extends Command {
+public class AimToObject implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "AimToObject"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
   private static final double TRENCH_WALL_THICKNESS_METERS = Units.inchesToMeters(12.0);
   private static final double MAX_SPEED_METERS_PER_SEC = 4.5;
   private static final double MAX_ROTATION_RAD_PER_SEC = 15.0;
@@ -116,11 +137,10 @@ public class AimToObject extends Command {
     this.cam = cam;
     this.desiredClassId = desiredClassId;
     this.desiredDistanceMeters = desiredDistanceMeters;
-    addRequirements(drive);
+    requirements = Set.of(drive);
   }
 
-  @Override
-  public void initialize() {
+  private void reset() {
     RobotContainer.currentPath = "AIMTOOBJECT_CAM_" + cam + "_CLASS_" + desiredClassId;
     prevTxRadians = 0.0;
     isFinished = false;
@@ -129,8 +149,7 @@ public class AimToObject extends Command {
     configureAccelerationLimiters(drive.getChassisVelocities());
   }
 
-  @Override
-  public void execute() {
+  private void update() {
     hasValidObservation = false;
     latestObservationBlockedByTower = false;
     latestClusterCount = 0;
@@ -394,10 +413,10 @@ public class AimToObject extends Command {
 
   private Translation2d getDriverFieldVelocity() {
     double xSpeed = -MathUtil.applyDeadband(
-        RobotContainer.driveController.getLeftY(),
+        RobotContainer.driver.getLeftY(),
         DriveConstants.DriverConstants.kDeadband) * DriveConstants.kMaxSpeedMetersPerSecond;
     double ySpeed = -MathUtil.applyDeadband(
-        RobotContainer.driveController.getLeftX(),
+        RobotContainer.driver.getLeftX(),
         DriveConstants.DriverConstants.kDeadband) * DriveConstants.kMaxSpeedMetersPerSecond;
     if (Robot.isRed) {
       xSpeed *= -1.0;
@@ -795,15 +814,10 @@ public class AimToObject extends Command {
   }
 
   @Override
-  public void end(boolean interrupted) {
+	public void onExit() {
     configureAccelerationLimiters(new ChassisVelocities());
     drive.setChassisVelocities(new ChassisVelocities(0, 0, 0));
     RobotContainer.currentPath = "";
     isFinished = true;
-  }
-
-  @Override
-  public boolean isFinished() {
-    return isFinished;
   }
 }

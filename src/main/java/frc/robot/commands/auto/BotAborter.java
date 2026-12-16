@@ -1,5 +1,8 @@
 package frc.robot.commands.auto;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import org.littletonrobotics.junction.Logger;
 
 import com.pathplanner.lib.pathfinding.Pathfinding;
@@ -9,7 +12,7 @@ import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Twist2d;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.Constants;
 import frc.robot.Constants.FRCMatchState;
 import frc.robot.Constants.Mode;
@@ -26,7 +29,24 @@ import java.util.List;
 import java.util.ArrayList;
 import org.wpilib.util.Pair;
 @SuppressWarnings("unused")
-public class BotAborter extends Command {
+public class BotAborter implements Command {
+
+	@Override
+	public String name() { return "BotAborter"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(); }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
 	final DrivetrainS drive;
 	private Pose2d currentPose, previousOpposingBotPose = null;
 	private boolean isFinished;
@@ -38,8 +58,7 @@ public class BotAborter extends Command {
 
 	public BotAborter(DrivetrainS drivetrainS) { this.drive = drivetrainS; }
 
-	@Override
-	public void initialize() {
+	private void reset() {
 		isFinished = false;
 		if (Constants.currentMode == Mode.SIM) {
 			//If the robot is in sim, target the closest game piece to drive to
@@ -48,8 +67,7 @@ public class BotAborter extends Command {
 		}
 	}
 
-	@Override
-	public void execute() {
+	private void update() {
 		double gamePieceTx = 0, gamePieceTy = 0, gamePieceDistance = 0,
 				robotTx = 0, robotTy = 0;
 		boolean gamePieceTv = false, robotTv = false;
@@ -180,12 +198,9 @@ public class BotAborter extends Command {
 	}
 
 	@Override
-	public void end(boolean interrupted) {
+	public void onExit() {
 		Pathfinding.setDynamicObstacles(new ArrayList<>(),
 				drive.getPose().getTranslation());
 		previousOpposingBotPose = null;
 	}
-
-	@Override
-	public boolean isFinished() { return isFinished; }
 }

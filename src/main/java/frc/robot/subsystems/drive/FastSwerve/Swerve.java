@@ -20,8 +20,7 @@ import org.wpilib.math.numbers.N2;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.driverstation.*;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants;
 import frc.robot.Robot;
 import frc.robot.RobotContainer;
@@ -190,7 +189,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 				this::getChassisVelocities, this::setPathplannerChassisVelocities,
 				DriveConstants.mainController,
 				DriveConstants.mainConfig,
-				() -> Robot.isRed, this);
+				() -> Robot.isRed);
 		PathPlannerLogging.setLogActivePathCallback((activePath) -> {
 			Logger.recordOutput("RobotState/Trajectory",
 					activePath.toArray(new Pose2d[activePath.size()]));
@@ -268,7 +267,6 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		double trustScale = frc.robot.utils.drive.DriveConstraintManager.yawTrust();
 		return variance / trustScale;
 	}
-
 
 	public void addVelocityData(Twist2d robotVelocity) {
 		this.robotVelocity = robotVelocity;
@@ -352,7 +350,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 	/**
 	 * Get the current pose of the robot with front being whatever front has been
 	 * set to
-	 * 
+	 *
 	 * @return a VISUAL ONLY output of the robot pose
 	 * @see {@link #getPose() getPose} for the geometrically accurate pose
 	 */
@@ -383,7 +381,6 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		swerveDisplay.getEntry("Back Right Angle").setDouble(modules[3].getAngle().getRadians());
 		swerveDisplay.getEntry("Back Right Velocity").setDouble(modules[3].getVelocityMetersPerSec());
 		swerveDisplay.getEntry("Robot Angle").setDouble(getRotation2d().getRadians());
-
 
 		// Check if modules are skidding
 		// Update & process inputs
@@ -769,9 +766,8 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands
-				.sequence(run(() -> setChassisVelocities(new ChassisVelocities(1, 0, 0)))
-						.withTimeout(1.0), runOnce(() -> {
+		var steps = Command.sequence(runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(1, 0, 0)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(1.0)), run(c -> {
 							for (int i = 0; i < modules.length; i++) {
 								// Retrieve the corresponding REVSwerveModule from the hashmap
 								// Get the name of the current ModulePosition
@@ -804,9 +800,9 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 											false, true);
 								}
 							}
-						}), run(() -> setChassisVelocities(new ChassisVelocities(0, 1, 0)))
-								.withTimeout(1.0),
-						runOnce(() -> {
+						}).named("Check motion"), runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(0, 1, 0)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(1.0)),
+						run(c -> {
 							for (int i = 0; i < modules.length; i++) {
 								SwerveModuleVelocity moduleState = modules[i].getState();
 								String name = "";
@@ -837,9 +833,9 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 											false, true);
 								}
 							}
-						}), run(() -> setChassisVelocities(new ChassisVelocities(0, 0, -2)))
-								.withTimeout(2.0),
-						runOnce(() -> {
+						}).named("Check motion"), runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(0, 0, -2)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+						run(c -> {
 							for (int i = 0; i < modules.length; i++) {
 								SwerveModuleVelocity moduleState = modules[i].getState();
 								double angle = moduleState.angle.getDegrees();
@@ -867,9 +863,9 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 											false, true);
 								}
 							}
-						}), run(() -> setChassisVelocities(new ChassisVelocities(0, 0, 2)))
-								.withTimeout(2.0),
-						runOnce(() -> {
+						}).named("Check motion"), runRepeatedly(() -> setChassisVelocities(new ChassisVelocities(0, 0, 2)))
+						.named("Drive test").withTimeout(org.wpilib.units.Units.Seconds.of(2.0)),
+						run(c -> {
 							for (int i = 0; i < modules.length; i++) {
 								SwerveModuleVelocity moduleState = modules[i].getState();
 								double angle = moduleState.angle.getDegrees();
@@ -897,9 +893,9 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 											false, true);
 								}
 							}
-						}))
-				.until(() -> !getFaults().isEmpty()).andThen(
-						runOnce(() -> setChassisVelocities(new ChassisVelocities(0, 0, 0))));
+						 }).named("Check motion"))
+				.until(() -> !getFaults().isEmpty()).named("Drive checks");
+		return run(c -> c.await(steps)).whenExited(this::stopModules).named("Check drivetrain");
 	}
 
 	private boolean isWithinTolerance(double value, double target, double tolerance) {
@@ -942,7 +938,8 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 	 */
 	@Override
 	public Command orientModules(Rotation2d[] orientations) {
-		return run(() -> {
+		return runRepeatedly(() -> {
+			modulesOrienting = true;
 			SwerveModuleVelocity[] states = new SwerveModuleVelocity[4];
 			for (int i = 0; i < orientations.length; i++) {
 				modules[i].runSetpoint(
@@ -959,9 +956,8 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 												module.getAngle().getDegrees(),
 												module.getSetpointState().angle.getDegrees(),
 												2.0)))
-				.beforeStarting(() -> modulesOrienting = true)
-				.finallyDo(() -> modulesOrienting = false)
-				.withName("Orient Modules");
+				.whenExited(() -> modulesOrienting = false)
+				.named("Orient Modules");
 	}
 
 	public static Rotation2d[] getXOrientations() {
@@ -1049,7 +1045,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 	}
 	/**
 	 * Get the current pose of the robot with front being the GEOMETRY front
-	 * 
+	 *
 	 * @return an INTERNAL ONLY output of the robot pose (use this for any
 	 *         driving/turning calculations)
 	 * @see {@link #getLookAheadPose() getLookAheadPose} for the visually

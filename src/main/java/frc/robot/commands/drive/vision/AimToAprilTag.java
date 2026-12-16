@@ -1,5 +1,8 @@
 package frc.robot.commands.drive.vision;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -9,7 +12,7 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.commands.drive.AimToRotation;
 import frc.robot.subsystems.drive.DrivetrainS;
@@ -20,7 +23,23 @@ import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.maths.TimeUtil;
 import frc.robot.utils.vision.VisionConstants;
 
-public class AimToAprilTag extends Command {
+public class AimToAprilTag implements Command {
+
+	@Override
+	public String name() { return "AimToAprilTag"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(DrivetrainS.headingFeedback); }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			c.yield();
+		}
+	}
+
     private final DrivetrainS drive;
     private final Vision vision;
     private final int tagId;
@@ -52,11 +71,10 @@ public class AimToAprilTag extends Command {
                 () -> new IllegalArgumentException("Invalid tag ID: " + tagId));
     }
 
-    @Override
-    public void initialize() {
+    private void reset() {
         RobotContainer.currentPath = "AIMTOAPRILTAG";
         aimToRotationCommand = new AimToRotation(getAimGoal(), drive, DriveConstants.pathConstraints);
-        aimToRotationCommand.initialize(); // Manually initialize the command
+        aimToRotationCommand.reset();
     }
 
     private Supplier<Rotation2d> getAimGoal() {
@@ -73,8 +91,7 @@ public class AimToAprilTag extends Command {
 
     private boolean hasTarget = false;
 
-    @Override
-    public void execute() {
+    private void update() {
         // Try to get the pose from vision
         TargetObservation[] observations = vision.getLatestTargetObservations();
         hasTarget = false;
@@ -102,19 +119,14 @@ public class AimToAprilTag extends Command {
                 targetPose = null;
             }
         }
-        aimToRotationCommand.execute();
+        aimToRotationCommand.update();
     }
 
     @Override
-    public void end(boolean interrupted) {
+	public void onExit() {
         RobotContainer.currentPath = "";
-        aimToRotationCommand.end(interrupted); // Manually end the command
+        aimToRotationCommand.onExit();
         RobotContainer.angleOverrider = Optional.empty();
         RobotContainer.angularSpeed = 0;
-    }
-
-    @Override
-    public boolean isFinished() {
-        return false;
     }
 }

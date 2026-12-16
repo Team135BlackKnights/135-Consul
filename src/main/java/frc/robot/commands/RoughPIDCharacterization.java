@@ -1,5 +1,7 @@
 package frc.robot.commands;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -7,11 +9,29 @@ import java.util.function.Supplier;
 
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Subsystem;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
 import frc.robot.utils.maths.TimeUtil;
 
-public class RoughPIDCharacterization extends Command {
+public class RoughPIDCharacterization implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "RoughPIDCharacterization"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
     private boolean isFinished = false;
     private PIDCharacterizationData data;
     private final Consumer<Double> voltageConsumer;
@@ -31,10 +51,10 @@ public class RoughPIDCharacterization extends Command {
     private boolean forceMoveOn = false;
 
     public RoughPIDCharacterization(
-            Subsystem subsystem, Consumer<Double> voltageConsumer, Supplier<Double> positionSupplier,
+            Mechanism subsystem, Consumer<Double> voltageConsumer, Supplier<Double> positionSupplier,
             Supplier<Double> velocitySupplier, double minimumPos,
             double maximumPos, double setpointOne, double setpointTwo, double timePerTrial, double startingKP) {
-        addRequirements(subsystem);
+        requirements = Set.of(subsystem);
         this.voltageConsumer = voltageConsumer;
         this.positionSupplier = positionSupplier;
         this.velocitySupplier = velocitySupplier;
@@ -47,8 +67,7 @@ public class RoughPIDCharacterization extends Command {
         this.pidController = new PIDController(currentP, currentI, currentD);
     }
 
-    @Override
-    public void initialize() {
+    private void reset() {
         isFinished = false;
         data = new PIDCharacterizationData(currentP, currentI, currentD, setpointOne);
         timer.start();
@@ -66,8 +85,7 @@ public class RoughPIDCharacterization extends Command {
     }
 
     // Called every time the scheduler runs while the command is scheduled.
-    @Override
-    public void execute() {
+    private void update() {
 
         // all code here
         double elapsedTime = timer.get();
@@ -90,18 +108,12 @@ public class RoughPIDCharacterization extends Command {
 
     // Called once the command ends or is interrupted.
     @Override
-    public void end(boolean interrupted) {
+	public void onExit() {
         voltageConsumer.accept(0.0);
-        System.out.println("DONE" + interrupted);
+
         timer.stop();
 
         isFinished = true;
-    }
-
-    // Returns true when the command should end.
-    @Override
-    public boolean isFinished() {
-        return isFinished;
     }
 
     public static class PIDCharacterizationData {
