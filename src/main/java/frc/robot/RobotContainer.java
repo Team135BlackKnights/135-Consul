@@ -607,7 +607,7 @@ public class RobotContainer {
 				.ignoringDisable(true)
 				.finallyDo(() -> RobotContainer.field.getObject("target pose")
 						.setPose(new Pose2d(-50, -50, new Rotation2d())));
-        if (!org.wpilib.driverstation.RobotState.isEnabled()) motionWarmup.schedule();
+        if (!org.wpilib.driverstation.RobotState.isEnabled()) CommandScheduler.getInstance().schedule(motionWarmup);
 		/*
 		 * if (!superStructure.leds.gifFound(ImageStates.Error)) {
 		 * Logger.recordOutput("LEDS/Main",
