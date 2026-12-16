@@ -1,21 +1,21 @@
 #!/bin/bash
-
-# Path to the Constants.java file
-CONSTANTS_FILE="src/main/java/frc/robot/Constants.java"
-
-# Use sed to find and replace the currentMode assignment
-sed -i 's/currentMode = .*;/currentMode = Mode.SIM;/' "$CONSTANTS_FILE"
-
-echo "Updated currentMode to Mode.SIM in $CONSTANTS_FILE"
-
-# Run the FRC simulator in the background
-./gradlew simulateJava &
-
-# Capture the PID of the simulator
-SIMULATOR_PID=$!
-
-# Allow the simulator to run for 30 seconds
-sleep 30
-
-# Stop the simulator
-kill $SIMULATOR_PID
+set -eu
+cd "$(dirname "$0")"
+./gradlew classes
+output=$(mktemp)
+./gradlew run >"$output" 2>&1 &
+simulator=$!
+finish() {
+    kill "$simulator" 2>/dev/null || true
+    wait "$simulator" 2>/dev/null || true
+    cat "$output"
+    rm -f "$output"
+}
+trap finish EXIT
+for ((second = 0; second < 30; second++)); do
+    if ! kill -0 "$simulator" 2>/dev/null || grep -Eq 'Unhandled exception|Program Crash|robot program quit unexpectedly' "$output"; then
+        exit 1
+    fi
+    sleep 1
+done
+grep -q 'Robot program startup complete' "$output"

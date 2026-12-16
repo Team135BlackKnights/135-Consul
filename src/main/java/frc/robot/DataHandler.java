@@ -1,28 +1,16 @@
 package frc.robot;
 
-import java.io.BufferedReader;
 import java.io.File;
 
 import org.littletonrobotics.junction.Logger;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 
-import org.wpilib.net.PortForwarder;
-import org.wpilib.smartdashboard.SmartDashboard;
-import frc.robot.utils.maths.TimeUtil;
 
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.net.BindException;
-import java.net.ServerSocket;
-import java.net.Socket;
 
 import java.lang.reflect.Type;
 
@@ -37,11 +25,7 @@ public class DataHandler {
 	public static boolean isUSBConnected = true;
 	private static Gson gson;
 	static Map<String, String> responseData = new HashMap<>();
-	private static int port = 5802;
-	private static ServerSocket serverSocket;
 	private static final boolean usingLaptop = true;
-	private static int oldTime = 0;
-	private static long oldTimestamp = 0; 
 	/**
 	 * Call this in Robot.java. Starts the handler and has contingencies to use
 	 * the NetworkTables, write to usb, or write to a sim disk drive
@@ -53,28 +37,6 @@ public class DataHandler {
 	 */
 	public static void startHandler() {
 		gson = new Gson();
-		try {
-			while (serverSocket == null) {
-				try {
-					serverSocket = new ServerSocket(port);
-				}
-				catch (BindException e) {
-					System.err.println("Port " + port
-							+ " is already in use. Trying next port...");
-					port++; // Try the next port
-				}
-			}
-			System.err.println(port + "GOOD!");
-			if (Constants.currentMode == Constants.Mode.SIM) {
-				PortForwarder.add(port, "localhost", port);
-			} else {
-				PortForwarder.add(port, "10.1.35.2", port);
-			}
-			serverSocket.setSoTimeout(1);
-		}
-		catch (Exception e) {
-			e.printStackTrace();
-		}
 		//Start the handler
 		Thread dataHandlerThread = new Thread(new Runnable() {
 			@Override
@@ -218,22 +180,12 @@ public class DataHandler {
 		return Double.parseDouble(outputList[index]);
 	}
 
-	private static List<Double> makeDoubleList(String data) {
-		String formattedData = data.replace("[", "").replace("]", "").trim();
-		String[] outputs = formattedData.split("\\s+");
-		List<Double> outputList = new ArrayList<>();
-		for (String numberString : outputs) {
-			outputList.add(Double.parseDouble(numberString));
-		}
-		return outputList;
-	}
-
 	/**
 	 * Updates state of the handler, and continually sends any data via network
 	 * tables. Whenever we have a change in NetworkTables, log that as well.q
 	 */
 	public static void updateHandlerState() {
-		String dataHandlerJson = SmartDashboard.getString("ToRobot", "default");
+		String dataHandlerJson = org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ToRobot").getString("default");
 		if (!dataHandlerJson.equals("default") && usingLaptop) {
 			try {
 				// Parse JSON string
@@ -250,106 +202,11 @@ public class DataHandler {
 				// Convert response data to JSON
 				String jsonResponse = gson.toJson(responseData);
 				// Send response JSON to Python
-				SmartDashboard.putString("FromRobot", jsonResponse);
+				org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("FromRobot").setString(jsonResponse);
 			}
 			catch (Exception e) {
 				e.printStackTrace();
 			}
 		} //Laptop not being used.
-		try (Socket socket = serverSocket.accept();
-				PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-				BufferedReader in = new BufferedReader(
-						new InputStreamReader(socket.getInputStream()))) {
-			// Receive JSON string from Orange Pi
-			StringBuilder jsonStringBuilder = new StringBuilder();
-			/*char[] buffer = new char[1024];
-			int charsRead;
-			// Read data in chunks of 1024 characters
-			while ((charsRead = in.read(buffer)) != -1) {
-				jsonStringBuilder.append(buffer, 0, charsRead);
-				// Optional: Break if the message has a specific delimiter, e.g., newline
-				if (jsonStringBuilder.toString().contains("\n")) {
-					break;
-				}
-			}
-			String jsonString = jsonStringBuilder.toString().trim();
-			*/
-			int character;
-			while ((character = in.read()) != -1) {
-				char c = (char) character;
-				if (c == '\n') {
-					break; // Reached delimiter, stop reading
-				}
-				jsonStringBuilder.append(c);
-			}
-			String jsonString = jsonStringBuilder.toString();
-			// Parse JSON string
-			JsonObject receivedData = JsonParser.parseString(jsonString)
-					.getAsJsonObject();
-			Logger.recordOutput("OrangePi/rawFromPi", jsonString);
-			// Process received data (optional)
-			if (receivedData.has("timestamp")) {
-				int time = receivedData.get("timestamp").getAsInt();
-				if (time != oldTime + 1) {
-					SmartDashboard.putString("PiConnection",
-							"SKIPPED VIA SOCKET" + oldTime);
-				}
-				oldTime = time;
-				//System.out.println("time: " + time);
-			}
-			if (receivedData.has("outputs")) {
-				if (responseData.containsKey("modelInputs")) {
-					responseData.remove("modelInputs");
-				}
-				String rawData = receivedData.get("outputs").getAsString();
-				List<Double> list = makeDoubleList(rawData); //index 0 = velocity of topShooter, index 1 = velocity of bottomShooter, index 2 = angle of shooter
-				list.add(0, TimeUtil.getLogTimeSeconds()); //those above shifted 1
-				///RobotContainer.currentAiOutputs = list;
-				//Remove brackets
-			}
-			// Interaction with Double Jointed Arm
-			if (receivedData.has("voltages")) {
-				String rawData = receivedData.get("voltages").getAsString();
-				@SuppressWarnings("unused")
-				List<Double> voltages = makeDoubleList(rawData);
-				long currentTime = Logger.getTimestamp();
-				double latency = (currentTime - oldTimestamp)/1e6;
-				Logger.recordOutput("DoubleJointedArmS/Latency", latency);
-				oldTimestamp = currentTime;
-			
-				//System.out.println(voltages);
-			}
-			if (receivedData.has("gotEncoder")){
-				if (responseData.containsKey("DoubleJointedEncoders")){
-					responseData.remove("DoubleJointedEncoders");
-				}
-			}
-			if (receivedData.has("gotConstants")){
-				if (responseData.containsKey("DoubleJointedArmConstants")){
-					responseData.remove("DoubleJointedArmConstants");
-				}
-			}
-			responseData.put("status", "running");
-			// Prepare response JSON
-			if (receivedData.has("currentStatus")) {
-				Logger.recordOutput("OrangePi/PiConsole",
-						receivedData.get("currentStatus").toString());
-			} else {
-				Logger.recordOutput("OrangePi/PiConsole",
-						"UNKNOWN ERROR - RIO OVERRIDED THIS ERROR");
-			}
-			String jsonResponse = gson.toJson(responseData);
-			Logger.recordOutput("OrangePi/ToPiJson", jsonResponse);
-			// Convert JSON to string and send as response
-			// Send the JSON response in 1024-byte chunks
-			out.println(jsonResponse);  // Send response to client
-			RobotContainer.piConnection = "OK";
-			Logger.recordOutput("OrangePi/PiConnection", "OK");
-		}
-		catch (Exception e) {
-			//e.printStackTrace();
-			RobotContainer.piConnection = "DISCONNECTED";
-			Logger.recordOutput("OrangePi/PiConnection", "PI NOT DETECTED");
-		}
 	}
 }

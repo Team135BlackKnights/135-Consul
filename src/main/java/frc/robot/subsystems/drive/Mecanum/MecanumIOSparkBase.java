@@ -63,23 +63,23 @@ public class MecanumIOSparkBase implements MecanumIO {
 	public MecanumIOSparkBase(GyroIO gyroIO) {
 		this.gyroIO = gyroIO;
 		if (DriveConstants.robotMotorController == MotorVendor.NEO_SPARK_MAX) {
-			frontLeft = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort,
+			frontLeft = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort,
 					MotorType.kBrushless);
-			frontRight = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort,
+			frontRight = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort,
 					MotorType.kBrushless);
-			backLeft = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort,
+			backLeft = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort,
 					MotorType.kBrushless);
-			backRight = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort,
+			backRight = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort,
 					MotorType.kBrushless);
 			sparkConfig = new SparkMaxConfig();
 		} else {
-			frontLeft = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort,
+			frontLeft = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort,
 					MotorType.kBrushless);
-			frontRight = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort,
+			frontRight = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort,
 					MotorType.kBrushless);
-			backLeft = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort,
+			backLeft = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort,
 					MotorType.kBrushless);
-			backRight = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort,
+			backRight = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort,
 					MotorType.kBrushless);
 			sparkConfig = new SparkFlexConfig();
 		}

@@ -230,9 +230,9 @@ public class GeomUtil {
 			double distanceMeters) {
 		double clampedDistanceMeters = Math.max(0.0, distanceMeters);
 		Translation3d cameraToTarget = new Pose3d(
-				Translation3d.kZero,
+				Translation3d.ZERO,
 				new Rotation3d(0.0, ty.getRadians(), -tx.getRadians()))
-				.transformBy(new Transform3d(new Translation3d(clampedDistanceMeters, 0.0, 0.0), Rotation3d.kZero))
+				.transformBy(new Transform3d(new Translation3d(clampedDistanceMeters, 0.0, 0.0), Rotation3d.ZERO))
 				.getTranslation();
 		Pose3d fieldCameraPose = new Pose3d(robotPose).transformBy(poseToTransform(robotToCamera));
 		Translation3d fieldTarget = fieldCameraPose.getTranslation()
@@ -583,7 +583,7 @@ public class GeomUtil {
 	}
 
 	public static Rotation2d apply(Rotation2d rotation) {
-		return shouldFlip() ? rotation.rotateBy(Rotation2d.kPi) : rotation;
+		return shouldFlip() ? rotation.rotateBy(Rotation2d.PI) : rotation;
 	}
 
 	public static Pose2d apply(Pose2d pose, boolean forceFlip) {

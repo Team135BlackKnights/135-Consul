@@ -9,7 +9,7 @@ import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.math.trajectory.Trajectory;
+import org.wpilib.math.trajectory.HolonomicTrajectory;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.system.Timer;
 import org.wpilib.command2.Command;
@@ -194,7 +194,7 @@ public class SimplifiedHolonomicDriveSimulation extends AbstractDriveTrainSimula
   }
 
   public Command followTrajectory(
-      Trajectory trajectory,
+      HolonomicTrajectory trajectory,
       Rotation2d startingRotation,
       Rotation2d endingRotation,
       boolean teleportToStartingPose) {
@@ -216,21 +216,21 @@ public class SimplifiedHolonomicDriveSimulation extends AbstractDriveTrainSimula
           Commands.runOnce(
               () ->
                   setSimulationWorldPose(
-                      new Pose2d(trajectory.getInitialPose().getTranslation(), startingRotation))));
+                      new Pose2d(trajectory.start().pose.getTranslation(), startingRotation))));
     commandGroup.addCommands(
         Commands.run(
             () -> {
               var currentPose = getSimulatedDriveTrainPose();
-              var desiredState = trajectory.sample(trajectoryTimer.get());
+              var desiredState = trajectory.sampleAt(trajectoryTimer.get());
               var desiredHeading =
                   startingRotation.interpolate(
                       endingRotation,
-                      trajectoryTimer.get() / trajectory.getTotalTime());
+                      trajectoryTimer.get() / trajectory.duration());
               var desiredFieldVelocity =
                   new ChassisVelocities(
-                      desiredState.velocity * desiredState.pose.getRotation().getCos()
+                      desiredState.velocity.vx
                           + xController.calculate(currentPose.getX(), desiredState.pose.getX()),
-                      desiredState.velocity * desiredState.pose.getRotation().getSin()
+                      desiredState.velocity.vy
                           + yController.calculate(currentPose.getY(), desiredState.pose.getY()),
                       thetaController.calculate(
                           currentPose.getRotation().getRadians(), desiredHeading.getRadians()));

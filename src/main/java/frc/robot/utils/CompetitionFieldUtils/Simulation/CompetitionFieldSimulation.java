@@ -1,6 +1,6 @@
 package frc.robot.utils.CompetitionFieldUtils.Simulation;
 
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -298,7 +298,7 @@ public abstract class CompetitionFieldSimulation {
 			this.competitionField.deleteObject(gamePiece);
 			gamePieces.remove(gamePiece);
 			gamePiece = new Rebuilt2026FieldObjects.FuelOnManipulator(
-					Logger.getTimestamp(), GeometryConstants.intakeSpeed,
+					frc.robot.utils.maths.TimeUtil.getLogTimeSeconds(), GeometryConstants.intakeSpeed,
 					gamePiece.getPose3d());
 			this.addGamePiece(gamePiece);
 			this.competitionField.addObject(gamePiece);

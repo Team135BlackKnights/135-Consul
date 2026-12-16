@@ -36,7 +36,6 @@ import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Threads;
 import org.wpilib.system.Watchdog;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Subsystem;
@@ -81,10 +80,10 @@ public class Robot extends LoggedRobot {
 	public static boolean isRed;
 	private boolean isPracticeDSMode = false, loggerStarted = false, matchHasEnded = false;
 	public static double matchTime = 0;
-	private double lastMatchTime = 0, previousTime = Logger.getTimestamp(), accumulatedCharge = 0;
+	private double lastMatchTime = 0, previousTime = System.currentTimeMillis(), accumulatedCharge = 0;
 	@SuppressWarnings("unused")
 	private static final List<PeriodicFunction> periodicFunctions = new ArrayList<>();
-	public static final CANBus rioCanBus = CANBus.systemcore(0);
+	public static final CANBus rioCanBus = DriveConstants.rioCanBus;
 	public static Pose3d elevatorPose = new Pose3d();
 	public static Pose3d armPose = new Pose3d();
 	public static Pose3d algaePose = new Pose3d();
@@ -101,37 +100,6 @@ public class Robot extends LoggedRobot {
 		PortForwarder.add(5800, "10.1.35.12", 5800);
 		if (!Constants.isCompetition) {
 		}
-		// execute PushOrangePiCode.java
-		/*
-		 * System.out.println("Pushing code to Orange Pi");
-		 * // run a new thread where we run the script to push code to the Orange Pi
-		 * new Thread(() -> {
-		 * try {
-		 * // Check the current user
-		 * ProcessBuilder whoamiPb = new ProcessBuilder("whoami");
-		 * Process whoamiProcess = whoamiPb.start();
-		 * BufferedReader reader = new BufferedReader(
-		 * new InputStreamReader(whoamiProcess.getInputStream()));
-		 * String user = reader.readLine();
-		 * System.out.println("Current user: " + user);
-		 * // Run the script with sudo
-		 * ProcessBuilder pb = new ProcessBuilder("bash", "-c",
-		 * "/home/lvuser/deploy/OrangePi/PushOrangePiCode.sh");
-		 * pb.redirectErrorStream(true); // Redirect error stream to output stream
-		 * Process process = pb.start();
-		 * BufferedReader scriptOutputReader = new BufferedReader(
-		 * new InputStreamReader(process.getInputStream()));
-		 * String line;
-		 * while ((line = scriptOutputReader.readLine()) != null) {
-		 * System.out.println(line);
-		 * }
-		 * int exitCode = process.waitFor();
-		 * System.out.println("Process exited with code: " + exitCode);
-		 * } catch (Exception e) {
-		 * e.printStackTrace();
-		 * }
-		 * }).start();
-		 */
 		// Instantiate our RobotContainer. This will perform all our button bindings,
 		// and put our
 		// autonomous chooser on the dashboard
@@ -166,7 +134,11 @@ public class Robot extends LoggedRobot {
 				// Running on a real robot, log to a USB stick ("/U/logs")
 				Logger.addDataReceiver(new WPILOGWriter());
 				Logger.addDataReceiver(new NT4Publisher());
+				SignalLogger.enableAutoLogging(false);
 				SignalLogger.setPath("/media/sda1/");
+				SignalLogger.start();
+				com.revrobotics.util.StatusLogger.setLogDirectory("/media/sda1/");
+				com.revrobotics.util.StatusLogger.start();
 				break;
 			case SIM:
 				// Running a physics simulator, log to NT
@@ -184,7 +156,6 @@ public class Robot extends LoggedRobot {
 		}
 		Logger.addDataReceiver(new LogTimingReceiver());
 		Logger.start();
-		SignalLogger.enableAutoLogging(false);
 		try {
 			Field watchdogField = IterativeRobotBase.class.getDeclaredField("m_watchdog");
 			watchdogField.setAccessible(true);
@@ -203,11 +174,6 @@ public class Robot extends LoggedRobot {
 							return;
 						}
 						mathShared.reportError(error, stackTrace);
-					}
-
-					@Override
-					public void reportUsage(String id, String detail) {
-						mathShared.reportUsage(id, detail);
 					}
 
 					@Override
@@ -238,8 +204,8 @@ public class Robot extends LoggedRobot {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
 		}
-		RobotController.setBrownoutVoltage(6.0);
-		SmartDashboard.putBoolean("ShouldEndLog", false);
+		RobotController.setBrownoutVoltages(6.0, 6.5);
+		org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ShouldEndLog").setBoolean(false);
 		// read the accumated charge from the last boot, so we can set it to that on
 		// boot.
 		accumulatedCharge = 0;
@@ -302,10 +268,6 @@ public class Robot extends LoggedRobot {
 					DriveConstants.maxRotationalAcceleration.get());
 		}, DriveConstants.maxTranslationalAcceleration,
 				DriveConstants.maxRotationalAcceleration);
-		// long dataStartTime = System.currentTimeMillis();
-		// DataHandler.updateHandlerState();
-		// Logger.recordOutput("SystemStatus/Periodic/OrangePiMS",
-		// Math.abs(dataStartTime - System.currentTimeMillis()));
 		Logger.recordOutput("MatchState", Constants.currentMatchState.name());
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED
@@ -425,8 +387,12 @@ private void generateAuto() {
 		}
 		oldIsRed = isRed;
 
-		if (loggerStarted && SmartDashboard.getBoolean("ShouldEndLog", false)) {
+		if (loggerStarted && org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ShouldEndLog").getBoolean(false)) {
 			Logger.recordOutput("EndedProperly", true);
+			if (Constants.currentMode == Constants.Mode.REAL) {
+				SignalLogger.stop();
+				com.revrobotics.util.StatusLogger.stop();
+			}
 			Logger.end();
 			loggerStarted = false;
 			System.out.println("ENDING LOG");
@@ -536,7 +502,7 @@ private void generateAuto() {
 				((SubsystemChecker) subsys).allowFaultPolling(false);
 			}
 		}
-		RobotContainer.field.getObject("path").setTrajectory(new Trajectory());
+		RobotContainer.field.getObject("path").setPoses(java.util.List.of());
 		RobotContainer.field.getObject("target pose")
 				.setPose(new Pose2d(-50, -50, new Rotation2d())); // the void
 		// This makes sure that the autonomous stops running when
@@ -551,7 +517,7 @@ private void generateAuto() {
 	/** This function is called periodically during operator control. */
 	@Override
 	public void teleopPeriodic() {
-		SmartDashboard.putData(m_autonomousCommand);
+		org.wpilib.tunable.Tunables.publish("SmartDashboard/" + m_autonomousCommand.getName(), m_autonomousCommand);
 
 		/*
 		 * An FRC teleop period takes 2 minutes and 15 seconds (135 seconds). Endgame

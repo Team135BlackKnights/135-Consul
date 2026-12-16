@@ -4,6 +4,10 @@ import org.littletonrobotics.junction.AutoLogOutput;
 import java.io.IOException;
 import java.nio.file.Path;
 
+import frc.robot.utils.autopilot.APConstraints;
+import frc.robot.utils.autopilot.APProfile;
+import static org.wpilib.units.Units.Centimeters;
+import static org.wpilib.units.Units.Degrees;
 import com.ctre.phoenix6.CANBus;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.PIDConstants;
@@ -12,9 +16,8 @@ import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import com.pathplanner.lib.controllers.PPLTVController;
 import com.pathplanner.lib.controllers.PathFollowingController;
 import com.pathplanner.lib.path.PathConstraints;
-import io.avaje.jsonb.Jsonb;
 
-import org.wpilib.vision.apriltag.AprilTagFieldLayout;
+import org.wpilib.fields.Field;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.geometry.Rotation2d;
@@ -41,10 +44,19 @@ public class DriveConstants {
 	// If true, tank/mecanum use their native PIDs. If false, tank/mech output their
 	// voltages directly
 	public static final boolean enablePID = true;
-	public static final int rioCanBusId = 0;
-	public static final CANBus rioCanBus = CANBus.systemcore(rioCanBusId);
-	public static final MotorVendor robotMotorController = MotorVendor.CTRE_ON_CANIVORE;
-	public static final CANBus driveCanBus = new CANBus("drivetrain"); // Leave null if CTRE_ON_RIO
+	public static final org.wpilib.hardware.bus.CANPort drivetrainPort0 = org.wpilib.hardware.bus.CANPort.CAN_S0;
+	public static final org.wpilib.hardware.bus.CANPort drivetrainPort1 = org.wpilib.hardware.bus.CANPort.CAN_S1;
+	public static final org.wpilib.hardware.bus.CANPort rioCanBusId = drivetrainPort0;
+	public static final CANBus rioCanBus = new CANBus(rioCanBusId);
+	public static final MotorVendor robotMotorController = MotorVendor.CTRE_ON_SYSTEMCORE;
+	public static final org.wpilib.hardware.bus.CANPort pneumaticHubPort = org.wpilib.hardware.bus.CANPort.CAN_S2;
+	public static final org.wpilib.hardware.bus.CANPort drivetrainPort =
+			switch (System.getProperty("frc.driveBus", "S0")) {
+				case "S0" -> drivetrainPort0;
+				case "S1" -> drivetrainPort1;
+				default -> throw new IllegalArgumentException("frc.driveBus must be S0 or S1");
+			};
+	public static final CANBus driveCanBus = new CANBus(drivetrainPort);
 	public static final DriveTrainType driveType = DriveTrainType.SWERVE;
 	// This one is swerve-exclusive
 	public static final SwerveModuleType swerveModuleType = SwerveModuleType.THRIFTYSWERVE;
@@ -69,7 +81,7 @@ public class DriveConstants {
 			// These cases assume that drivetrain uses kraken x60s FOC, because Grant bought
 			// 20 of those.
 			// I had to sell my left kidney for those krakens-N
-			case CTRE_ON_CANIVORE:
+			case CTRE_ON_SYSTEMCORE:
 			case CTRE_ON_RIO:
 				return DCMotor.getKrakenX60Foc(number);
 			default:
@@ -90,7 +102,7 @@ public class DriveConstants {
 			// These cases assume that drivetrain uses kraken x60s FOC, because Grant bought
 			// 20 of those.
 			// I had to sell my left kidney for those krakens-N
-			case CTRE_ON_CANIVORE:
+			case CTRE_ON_SYSTEMCORE:
 			case CTRE_ON_RIO:
 				return DCMotor.getKrakenX60Foc(number).withReduction(reduction);
 			default:
@@ -104,7 +116,7 @@ public class DriveConstants {
 	 * What motors and motorContollers are we using
 	 */
 	public enum MotorVendor {
-		NEO_SPARK_MAX, VORTEX_SPARK_FLEX, CTRE_ON_RIO, CTRE_ON_CANIVORE
+		NEO_SPARK_MAX, VORTEX_SPARK_FLEX, CTRE_ON_RIO, CTRE_ON_SYSTEMCORE
 	}
 
 	/**
@@ -218,6 +230,24 @@ public class DriveConstants {
 					* TrainConstants.kWheelDiameter.get() / 2
 					/ new Translation2d(kChassisLength / 2, kChassisWidth / 2).getNorm());
 	// AutoPilot constants are disabled until a 2027-compatible vendordep is published.
+	public static class AutopilotConstants {
+			public static final APConstraints kTightAutopilotAPConstraints =
+			new APConstraints().withAcceleration(maxTranslationalAcceleration.get()/2).withJerk(1.5);
+
+			public static final APProfile kTightProfile =
+			new APProfile(kTightAutopilotAPConstraints)
+				.withErrorXY(Centimeters.of(1))
+				.withErrorTheta(Degrees.of(1))
+				.withBeelineRadius(Centimeters.of(10));
+			public static final APConstraints kFastAPConstraints =
+			new APConstraints().withAcceleration(maxTranslationalAcceleration.get()*2).withJerk(maxTranslationalAcceleration.get()*2);
+
+			public static final APProfile kFastProfile =
+			new APProfile(kFastAPConstraints)
+				.withErrorXY(Centimeters.of(5))
+				.withErrorTheta(Degrees.of(5))
+				.withBeelineRadius(Centimeters.of(50));
+	}
 	public static class TrainConstants {
 
 		/**
@@ -280,7 +310,7 @@ public class DriveConstants {
 			overallDriveMotorConstantContainer = new MotorConstantContainer(.1, 
 					.13, 0.001, .05, 0, 0);
 		} else {
-			if (robotMotorController == MotorVendor.CTRE_ON_CANIVORE
+			if (robotMotorController == MotorVendor.CTRE_ON_SYSTEMCORE
 					|| robotMotorController == MotorVendor.CTRE_ON_RIO) {
 				overallTurningMotorConstantContainer = new MotorConstantContainer(
 						0.25, 0.04, 0.001, 1500, 0, 35); // Average the turning motors for these vals.
@@ -323,14 +353,14 @@ public static final boolean bumperDetection = false;
     NONE("2026-none");
 
     private final String name;
-    private volatile AprilTagFieldLayout layout;
+    private volatile Field layout;
     private volatile String layoutString;
 
     AprilTagLayoutType(String name) {
       this.name = name;
     }
 
-    public AprilTagFieldLayout getLayout() {
+    public Field getLayout() {
       if (layout == null) {
         synchronized (this) {
           if (layout == null) {
@@ -352,8 +382,15 @@ public static final boolean bumperDetection = false;
                           "apriltags",
                           fieldType.getJsonFolder(),
                           name + ".json");
-              layout = new AprilTagFieldLayout(p);
-              layoutString = Jsonb.instance().toJson(layout);
+              String original = java.nio.file.Files.readString(p);
+              var json = com.google.gson.JsonParser.parseString(original).getAsJsonObject();
+              if (json.has("field") && json.has("tags")) {
+                json.add("field-dimensions", json.remove("field"));
+                json.add("field-tags", json.remove("tags"));
+              }
+              var parsed = io.avaje.jsonb.Jsonb.instance().type(Field.class).fromJson(json.toString());
+              layoutString = original;
+              layout = parsed;
             } catch (IOException e) {
               throw new RuntimeException(e);
             }

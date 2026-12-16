@@ -293,7 +293,7 @@ public class SwerveDriveSimulation extends AbstractDriveTrainSimulation {
                                     * totalGrippingForce
                                     * floorAndModuleSpeedsDiffFieldRelative.getNorm(),
                             totalGrippingForce),
-                    floorAndModuleSpeedsDiffFieldRelative.getAngle().getRadians());
+                    floorAndModuleSpeedsDiffFieldRelative.getAngle().orElse(Rotation2d.ZERO).getRadians());
         }
 
         /* the centripetal friction force during turning */
@@ -305,12 +305,12 @@ public class SwerveDriveSimulation extends AbstractDriveTrainSimulation {
             if (previousModuleSpeedsFieldRelative.getNorm() < 0.01)
                 dTheta = Rotation2d.fromDegrees(0);
             else {
-                dTheta = Rotation2d.fromDegrees(0).minus(previousModuleSpeedsFieldRelative.getAngle());
+                dTheta = Rotation2d.fromDegrees(0).minus(previousModuleSpeedsFieldRelative.getAngle().orElse(Rotation2d.ZERO));
             }
         } else {
             dTheta = GeometryConvertor.getChassisSpeedsTranslationalComponent(moduleSpeedsFieldRelative)
-                    .getAngle()
-                    .minus(previousModuleSpeedsFieldRelative.getAngle());
+                    .getAngle().orElse(Rotation2d.ZERO)
+                    .minus(previousModuleSpeedsFieldRelative.getAngle().orElse(Rotation2d.ZERO));
         }
 
         final double orbitalAngularVelocity = dTheta.getRadians() / RobotPhysicsSimulationConfigs.SIMULATION_DT;
@@ -320,7 +320,7 @@ public class SwerveDriveSimulation extends AbstractDriveTrainSimulation {
         } else
 
         {
-            centripetalForceDirection = previousModuleSpeedsFieldRelative.getAngle()
+            centripetalForceDirection = previousModuleSpeedsFieldRelative.getAngle().orElse(Rotation2d.ZERO)
                     .plus(Rotation2d.fromDegrees(90));
         }
         final Vector2 centripetalFrictionForce = Vector2.create(

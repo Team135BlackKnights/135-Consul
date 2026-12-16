@@ -14,11 +14,8 @@ import org.wpilib.math.kinematics.*;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N2;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.util.sendable.Sendable;
-import org.wpilib.util.sendable.SendableBuilder;
 import org.wpilib.driverstation.*;
 import org.wpilib.system.Timer;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import frc.robot.Constants;
@@ -38,7 +35,7 @@ import frc.robot.utils.drive.DriveConstants.SwerveModuleType;
 import frc.robot.utils.drive.Sensors.GyroIO;
 import frc.robot.utils.drive.Sensors.GyroIOInputsAutoLogged;
 import frc.robot.utils.selfCheck.SelfChecking;
-import frc.robot.utils.selfCheck.drive.SelfCheckingCanivore;
+import frc.robot.utils.selfCheck.drive.SelfCheckingCANBus;
 
 import java.util.*;
 import java.util.stream.IntStream;
@@ -153,6 +150,7 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		modules[2] = new Module(bl, 2);
 		modules[3] = new Module(br, 3);
 		lastMovementTimer.start();
+		swerveDisplay.getEntry(".type").setString("SwerveDrive");
 		setBrakeMode(true);
 		for (int i = 0; i < 3; ++i) {
 			qStdDevs.set(i, 0, Math.pow(
@@ -173,26 +171,6 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		});
 		PathPlannerLogging.setLogTargetPoseCallback((targetPose) -> {
 			Logger.recordOutput("RobotState/TrajectorySetpoint", targetPose);
-		});
-		// SwerveDrive view
-		SmartDashboard.putData("Swerve Drive", new Sendable() {
-			@Override
-			public void initSendable(SendableBuilder builder) {
-				builder.setSmartDashboardType("SwerveDrive");
-				builder.addDoubleProperty("Front Left Angle", () -> modules[0].getAngle().getRadians(), null);
-				builder.addDoubleProperty("Front Left Velocity", () -> modules[0].getVelocityMetersPerSec(), null);
-
-				builder.addDoubleProperty("Front Right Angle", () -> modules[1].getAngle().getRadians(), null);
-				builder.addDoubleProperty("Front Right Velocity", () -> modules[1].getVelocityMetersPerSec(), null);
-
-				builder.addDoubleProperty("Back Left Angle", () -> modules[2].getAngle().getRadians(), null);
-				builder.addDoubleProperty("Back Left Velocity", () -> modules[2].getVelocityMetersPerSec(), null);
-
-				builder.addDoubleProperty("Back Right Angle", () -> modules[3].getAngle().getRadians(), null);
-				builder.addDoubleProperty("Back Right Velocity", () -> modules[3].getVelocityMetersPerSec(), null);
-
-				builder.addDoubleProperty("Robot Angle", () -> getRotation2d().getRadians(), null);
-			}
 		});
 		setBrakeMode(true);
 		registerSelfCheckHardware();
@@ -324,8 +302,21 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		return currentModuleLimits;
 	}
 
+	private final org.wpilib.networktables.NetworkTable swerveDisplay = org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard/Swerve Drive");
+
 	@Override
 	public void periodic() {
+		swerveDisplay.getEntry("Front Left Angle").setDouble(modules[0].getAngle().getRadians());
+		swerveDisplay.getEntry("Front Left Velocity").setDouble(modules[0].getVelocityMetersPerSec());
+		swerveDisplay.getEntry("Front Right Angle").setDouble(modules[1].getAngle().getRadians());
+		swerveDisplay.getEntry("Front Right Velocity").setDouble(modules[1].getVelocityMetersPerSec());
+		swerveDisplay.getEntry("Back Left Angle").setDouble(modules[2].getAngle().getRadians());
+		swerveDisplay.getEntry("Back Left Velocity").setDouble(modules[2].getVelocityMetersPerSec());
+		swerveDisplay.getEntry("Back Right Angle").setDouble(modules[3].getAngle().getRadians());
+		swerveDisplay.getEntry("Back Right Velocity").setDouble(modules[3].getVelocityMetersPerSec());
+		swerveDisplay.getEntry("Robot Angle").setDouble(getRotation2d().getRadians());
+
+
 		// Check if modules are skidding
 		// Update & process inputs
 		odometryThread.lockOdometry();
@@ -621,8 +612,8 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 		super.registerAllHardware(modules[1].getSelfCheckingHardware());
 		super.registerAllHardware(modules[2].getSelfCheckingHardware());
 		super.registerAllHardware(modules[3].getSelfCheckingHardware());
-		if (DriveConstants.robotMotorController == MotorVendor.CTRE_ON_CANIVORE) {
-			super.registerAllHardware(List.of(new SelfCheckingCanivore(DriveConstants.driveCanBus)));
+		if (DriveConstants.robotMotorController == MotorVendor.CTRE_ON_SYSTEMCORE) {
+			super.registerAllHardware(List.of(new SelfCheckingCANBus(DriveConstants.driveCanBus)));
 		}
 	}
 
@@ -909,13 +900,13 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 
 	public static Rotation2d[] getXOrientations() {
 		return Arrays.stream(DriveConstants.kModuleTranslations)
-				.map(Translation2d::getAngle)
+				.map(translation -> translation.getAngle().orElse(Rotation2d.ZERO))
 				.toArray(Rotation2d[]::new);
 	}
 
 	public static Rotation2d[] getCircleOrientations() {
 		return Arrays.stream(DriveConstants.kModuleTranslations)
-				.map(translation -> translation.getAngle().plus(new Rotation2d(Math.PI / 2.0)))
+				.map(translation -> translation.getAngle().orElse(Rotation2d.ZERO).plus(new Rotation2d(Math.PI / 2.0)))
 				.toArray(Rotation2d[]::new);
 	}
 
