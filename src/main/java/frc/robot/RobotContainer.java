@@ -2,6 +2,23 @@
 // Open Source Software; you can modify and/or share it under the terms of
 // the WPILib BSD license file in the root directory of this project.
 package frc.robot;
+import frc.robot.subsystems.advancedMechs.PinkArm.PinkArm;
+import frc.robot.subsystems.advancedMechs.PinkArm.PinkArm.WantedState;
+import frc.robot.subsystems.advancedMechs.PinkArm.extension.ExtensionIO;
+import frc.robot.subsystems.advancedMechs.PinkArm.extension.ExtensionIOSim;
+import frc.robot.subsystems.advancedMechs.PinkArm.extension.ExtensionIOTalonFX;
+import frc.robot.subsystems.advancedMechs.PinkArm.shoulder.ShoulderIO;
+import frc.robot.subsystems.advancedMechs.PinkArm.shoulder.ShoulderIOSim;
+import frc.robot.subsystems.advancedMechs.PinkArm.shoulder.ShoulderIOTalonFX;
+import frc.robot.subsystems.advancedMechs.PinkArm.wrist.WristIO;
+import frc.robot.subsystems.advancedMechs.PinkArm.wrist.WristIOSim;
+import frc.robot.subsystems.advancedMechs.PinkArm.wrist.WristIOTalonFX;
+import frc.robot.utils.robotToggles.Toggles;
+import frc.robot.utils.robotToggles.TogglesIO;
+import frc.robot.utils.robotToggles.TogglesIOHardware;
+import frc.robot.utils.robotToggles.TogglesIONetworkTables;
+import frc.robot.utils.advancedMechs.AdvancedMechanismConstants;
+import frc.robot.utils.advancedMechs.AdvancedMechanismConstants.PinkArm.ArmPosition;
 
 import frc.robot.Constants.Mode;
 import frc.robot.commands.FeedForwardCharacterization;
@@ -106,6 +123,8 @@ import frc.robot.utils.Touchboard.TouchboardAutoPlan;
 public class RobotContainer {
 	// The robot's subsystems and commands are defined here...
 	public static DrivetrainS drivetrainS;
+	public static PinkArm pinkArm;
+	public static Toggles toggles;
 	public static LocalADStarAK pathFinder = new LocalADStarAK();
 	private final LoggedNetworkChooser<Command> autoChooser;
 	public static final LoggableTunedNumber humanPlayerWaitTime = new LoggableTunedNumber(
@@ -135,6 +154,7 @@ public class RobotContainer {
 			yButtonTest = new JoystickButton(testingController, 4),
 			leftBumperTest = new JoystickButton(testingController, 5),
 			rightBumperTest = new JoystickButton(testingController, 6),
+			selectButtonDrive = new JoystickButton(driveController, 7),
 			selectButtonTest = new JoystickButton(testingController, 7),
 			selectButtonManip = new JoystickButton(manipController, 7),
 			startButtonTest = new JoystickButton(testingController, 8),
@@ -453,6 +473,8 @@ public class RobotContainer {
 						throw new IllegalArgumentException(
 								"Unknown drivetrain implementation type, please check DriveConstants.java!");
 				}
+				pinkArm = new PinkArm(new ExtensionIOTalonFX(), new ShoulderIOTalonFX(), new WristIOTalonFX());
+				toggles = new Toggles(new TogglesIOHardware());
 				System.out.println("REAL SETUP DONE!");
 				break;
 			case SIM:
@@ -546,6 +568,8 @@ public class RobotContainer {
 						break;
 				}
 
+				pinkArm = new PinkArm(new ExtensionIOSim(), new ShoulderIOSim(), new WristIOSim());
+				toggles = new Toggles(new TogglesIONetworkTables());
 				System.out.println("SIM SETUP DONE!");
 				break;
 			default:
@@ -567,6 +591,8 @@ public class RobotContainer {
 						drivetrainS = new Mecanum(new MecanumIO() {
 						});
 				}
+				pinkArm = new PinkArm(new ExtensionIO() {}, new ShoulderIO() {}, new WristIO() {});
+				toggles = new Toggles(new TogglesIO() {});
 		}
 
 		drivetrainS.resetPose(GeomUtil.apply(startingPose, false));
@@ -709,9 +735,19 @@ public class RobotContainer {
 		aButtonDrive.whileTrue(
 				Commands.defer(() -> PathFinder.goToPose(GeomUtil.apply(new Pose2d(8,3.5,Rotation2d.fromDegrees(-45)),false),() -> DriveConstants.pathConstraints, drivetrainS, false, 2, .5, .05),
 						Set.of(drivetrainS))); //3.5,4
-		bButtonDrive.whileTrue(PathFinder.goToAutoPilotPose(pathFinder,
-				new frc.robot.utils.autopilot.APTarget(GeomUtil.apply(new Pose2d(8, 3.5, Rotation2d.fromDegrees(-45)), false)),
-				drivetrainS, () -> DriveConstants.pathConstraints, 1, .02));
+		new Trigger(toggles::isHomeButtonPressed).onTrue(
+				new InstantCommand(() -> pinkArm.tareAllAxesUsingButtonValues())
+		);
+		selectButtonDrive.onTrue(
+			Commands.runOnce(() -> pinkArm.setWantedState(PinkArm.WantedState.HOME)
+			).until(() -> pinkArm.hasHomeCompleted() && pinkArm.reachedSetpoint())
+		);
+		bButtonDrive
+				.onTrue(new InstantCommand(() -> pinkArm.setWantedState(PinkArm.WantedState.MOVE_TO_POSITION, new ArmPosition(.5, new Rotation2d(Math.PI/2), new Rotation2d()))));
+		bButtonDrive
+				.onFalse(new InstantCommand(() -> {
+					pinkArm.setWantedState(WantedState.MOVE_TO_POSITION, AdvancedMechanismConstants.PinkArm.zeroedArmPos);
+				}));
 		/*
 		 * yButtonDrive.whileTrue(superStructure.updateMacroAlgaeGrab(()
 		 * ->false).andThen(Commands.defer(superStructure.scoreAt(xboxPosition, true,

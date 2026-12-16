@@ -56,6 +56,7 @@ public class DriveConstants {
 				case "S1" -> drivetrainPort1;
 				default -> throw new IllegalArgumentException("frc.driveBus must be S0 or S1");
 			};
+	public static final CANBus advancedBus = new CANBus(org.wpilib.hardware.bus.CANPort.CAN_S2);
 	public static final CANBus driveCanBus = new CANBus(drivetrainPort);
 	public static final DriveTrainType driveType = DriveTrainType.SWERVE;
 	// This one is swerve-exclusive
@@ -229,7 +230,6 @@ public class DriveConstants {
 			getDriveTrainMotors(1).freeSpeed / TrainConstants.kDriveMotorGearRatioHigh
 					* TrainConstants.kWheelDiameter.get() / 2
 					/ new Translation2d(kChassisLength / 2, kChassisWidth / 2).getNorm());
-	// AutoPilot constants are disabled until a 2027-compatible vendordep is published.
 	public static class AutopilotConstants {
 			public static final APConstraints kTightAutopilotAPConstraints =
 			new APConstraints().withAcceleration(maxTranslationalAcceleration.get()/2).withJerk(1.5);

@@ -140,7 +140,6 @@ public class Swerve extends SubsystemChecker implements DrivetrainS {
 	};
 	private final OdometryThread odometryThread;
 	private Feedforwards pathPlannerNM = new Feedforwards(4);
-	// AutoPilot is disabled until a 2027-compatible vendordep is published.
 	private double characterizationVelocity = 0.0;
 	public Swerve(GyroIO gyroIO, ModuleIO fl, ModuleIO fr, ModuleIO bl,
 			ModuleIO br) {

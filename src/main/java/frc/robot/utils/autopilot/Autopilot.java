@@ -98,8 +98,8 @@ public class Autopilot {
     double vx = theta.getCos() - rads * theta.getSin();
     double vy = rads * theta.getCos() + theta.getSin();
     return new Translation2d(vx, vy)
-        .div(Math.hypot(vx, vy)) 
-        .times(profile.constraints.calculateMaxVelocity(dist) + target.m_velocity); 
+        .div(Math.hypot(vx, vy))
+        .times(profile.constraints.calculateMaxVelocity(dist) + target.m_velocity);
 
   }
 
