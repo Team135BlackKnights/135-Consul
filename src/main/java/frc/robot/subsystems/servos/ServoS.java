@@ -81,7 +81,7 @@ public class ServoS extends SubsystemChecker {
 	}
 
 	@Override
-	public void periodic() {
+	protected void subsystemPeriodic() {
 		for (ServoPackage servo : servoPackages) {
 			servo.updateServoSim();
 		}
