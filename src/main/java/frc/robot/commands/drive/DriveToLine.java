@@ -1,14 +1,16 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.Constants.Mode;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.Constants;
@@ -23,7 +25,24 @@ import org.littletonrobotics.junction.Logger;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-public class DriveToLine extends Command {
+public class DriveToLine implements Command {
+
+	@Override
+	public String name() { return "DriveToLine"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(drive, DrivetrainS.headingFeedback); }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
     private final DrivetrainS drive;
     private final Supplier<Translation2d> pointA;
     private final Supplier<Translation2d> pointB;
@@ -77,13 +96,14 @@ public class DriveToLine extends Command {
         this.driveController = new ProfiledPIDController(driveKp.get(), 0.0, driveKd.get(),
                 new TrapezoidProfile.Constraints(DriveConstants.pathConstraints.maxVelocityMPS(), 3.0));
     }
-    @Override
-    public void initialize() {
+    private void reset() {
         isFinished = false;
+        var translation = drive.getLookAheadPose().getTranslation();
+        driveController.reset(translation.getDistance(getClosestPoint(translation, pointA.get(), pointB.get())));
         thetaControllerCommand = new AimToRotation(rotationGoal, drive, DriveConstants.pathConstraints);
-        thetaControllerCommand.initialize();
+        thetaControllerCommand.reset();
         userControlCommand = new DrivetrainC(drive);
-        userControlCommand.initialize();
+
         hasGottenCoral = false;
             possiblePoints = null; //TODO
         if (timeout != -1 && timeout != 999){
@@ -93,35 +113,20 @@ public class DriveToLine extends Command {
     }
 
     public static Translation2d getClosestPoint(Translation2d currentPose, Translation2d start, Translation2d end) {
-
-        Translation2d lineDirection = end.minus(start).div(end.getDistance(start));
-        double dotProduct = (currentPose.getX() - start.getX()) * lineDirection.getX() +
-                (currentPose.getY() - start.getY()) * lineDirection.getY();
-        Translation2d projectedPoint = start.plus(lineDirection.times(dotProduct));
-
-        // Ensure the projected point stays within the segment
-        double startToProjected = start.getDistance(projectedPoint);
-        double endToProjected = end.getDistance(projectedPoint);
-        double startToEnd = start.getDistance(end);
-
-        Translation2d closestPoint;
-        if (startToProjected > startToEnd) {
-            closestPoint = end;
-        } else if (endToProjected > startToEnd) {
-            closestPoint = start;
-        } else {
-            closestPoint = projectedPoint;
-        }
-        return closestPoint;
+        var segment = end.minus(start);
+        double length = segment.getNorm();
+        if (length == 0) return start;
+        var offset = currentPose.minus(start);
+        double projection = (offset.getX() * segment.getX() + offset.getY() * segment.getY()) / (length * length);
+        return start.plus(segment.times(Math.clamp(projection, 0, 1)));
     }
 
-    @Override
-    public void execute() {
+    private void update() {
         RobotContainer.currentPath = "DRIVE_TO_LINE";
         var currentPose = drive.getLookAheadPose().getTranslation();
         var start = pointA.get();
         var end = pointB.get();
-        thetaControllerCommand.execute();
+        thetaControllerCommand.update();
         Translation2d closestPoint;
         if (possiblePoints != null) {
             double minDistance = Double.MAX_VALUE;
@@ -165,7 +170,7 @@ public class DriveToLine extends Command {
             RobotContainer.withinLineTolerance = true;
             RobotContainer.xSpeed = driveVelocity.getX();
             RobotContainer.ySpeed = driveVelocity.getY();
-            userControlCommand.execute();
+            userControlCommand.update();
             // if in sim, gimme game piece
             if (Constants.currentMode == Mode.SIM && !hasGottenCoral) {
                 hasGottenCoral = true;
@@ -178,23 +183,19 @@ public class DriveToLine extends Command {
     }
 
     @Override
-    public void end(boolean interrupted) {
+	public void onExit() {
+        timeoutTimer.stop();
         RobotContainer.currentPath = "";
         RobotContainer.withinLineTolerance = false;
         RobotContainer.userDrive = true;
         RobotContainer.xSpeed = 0;
         RobotContainer.ySpeed = 0;
         if (thetaControllerCommand != null) {
-            thetaControllerCommand.end(interrupted);
+            thetaControllerCommand.onExit();
         }
         RobotContainer.angleOverrider = Optional.empty();
         RobotContainer.angularSpeed = 0;
 
         drive.stopModules();
-    }
-
-    @Override
-    public boolean isFinished() {
-        return isFinished;
     }
 }

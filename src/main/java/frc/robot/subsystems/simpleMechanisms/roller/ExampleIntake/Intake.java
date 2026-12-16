@@ -2,8 +2,7 @@ package frc.robot.subsystems.simpleMechanisms.roller.ExampleIntake;
 
 import java.util.function.DoubleSupplier;
 
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.utils.LoggableTunedNumber;
 import frc.robot.Constants;
 import frc.robot.subsystems.simpleMechanisms.roller.RollerProtection;
@@ -58,7 +57,10 @@ public class Intake extends GenericRollerSystem<Intake.Goal> {
     }
 
     public Command runGoal(Goal requested) {
-        return Commands.startEnd(() -> goal = requested, () -> goal = Goal.IDLING, this);
+        return run(c -> {
+            goal = requested;
+            c.park();
+        }).whenExited(() -> goal = Goal.IDLING).named("Intake " + requested);
     }
 
     public Goal getGoal() {
@@ -70,17 +72,16 @@ public class Intake extends GenericRollerSystem<Intake.Goal> {
      * A command which sets to idle, ejects, and then sets to idle again.
      */
     protected Command systemCheckCommand() {
-        return Commands.sequence(
-                Commands.runOnce(() -> goal = Goal.IDLING),
-                Commands.run(() -> goal = Goal.EJECTING).withTimeout(1),
-                Commands.runOnce(() -> {
+        return run(c -> {
+                goal = Goal.EJECTING;
+                c.wait(org.wpilib.units.Units.Seconds.of(1));
                     if (Math.abs(getAppliedVolts() - Goal.EJECTING.value()) > .5) {
                         addFault(
                                 "[System Check] Ejecting voltage not reached for subsystem:"
                                         + getName(),
                                 false, true);
                     }
-                }),
-                Commands.runOnce(() -> goal = Goal.IDLING)).finallyDo(interrupted -> goal = Goal.IDLING);
+
+        }).whenExited(() -> goal = Goal.IDLING).named("Check intake");
     }
 }

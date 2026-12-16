@@ -1,7 +1,9 @@
 package frc.robot.commands;
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
 import org.wpilib.system.Timer;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Subsystem;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
 import frc.robot.utils.maths.PolynomialRegression;
 
 import java.util.LinkedList;
@@ -11,7 +13,25 @@ import java.util.function.Supplier;
 
 import org.littletonrobotics.junction.Logger;
 
-public class FeedForwardCharacterization extends Command {
+public class FeedForwardCharacterization implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "FeedForwardCharacterization"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
   private static final double START_DELAY_SECS = 2.0;
   private static final double RAMP_VOLTS_PER_SEC = 0.1;
 
@@ -24,8 +44,8 @@ public class FeedForwardCharacterization extends Command {
   private String name;
   /** Creates a new FeedForwardCharacterization command. */
   public FeedForwardCharacterization(
-      Subsystem subsystem, Consumer<Double> voltageConsumer, Supplier<Double> velocitySupplier, Supplier<Boolean> atLimit) {
-    addRequirements(subsystem);
+      Mechanism subsystem, Consumer<Double> voltageConsumer, Supplier<Double> velocitySupplier, Supplier<Boolean> atLimit) {
+    requirements = Set.of(subsystem);
     this.name = subsystem.getName();
     this.voltageConsumer = voltageConsumer;
     this.velocitySupplier = velocitySupplier;
@@ -33,8 +53,7 @@ public class FeedForwardCharacterization extends Command {
   }
 
   // Called when the command is initially scheduled.
-  @Override
-  public void initialize() {
+  private void reset() {
     isFinished = false;
     data = new FeedForwardCharacterizationData(name);
     timer.reset();
@@ -42,8 +61,7 @@ public class FeedForwardCharacterization extends Command {
   }
 
   // Called every time the scheduler runs while the command is scheduled.
-  @Override
-  public void execute() {
+  private void update() {
     if (timer.get() < START_DELAY_SECS) {
       voltageConsumer.accept(0.0);
     } else if (atLimit.get()){
@@ -59,17 +77,11 @@ public class FeedForwardCharacterization extends Command {
 
   // Called once the command ends or is interrupted.
   @Override
-  public void end(boolean interrupted) {
+	public void onExit() {
     voltageConsumer.accept(0.0);
-    System.out.println("DONE" + interrupted);
+
     timer.stop();
     data.print();
-  }
-
-  // Returns true when the command should end.
-  @Override
-  public boolean isFinished() {
-    return isFinished;
   }
 
   public static class FeedForwardCharacterizationData {

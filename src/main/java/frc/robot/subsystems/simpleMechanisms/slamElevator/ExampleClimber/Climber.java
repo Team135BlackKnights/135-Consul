@@ -2,8 +2,7 @@ package frc.robot.subsystems.simpleMechanisms.slamElevator.ExampleClimber;
 
 import java.util.function.DoubleSupplier;
 
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import frc.robot.Constants;
 import frc.robot.subsystems.simpleMechanisms.slamElevator.GenericSlamElevator;
 import frc.robot.utils.LoggableTunedNumber;
@@ -61,25 +60,24 @@ public class Climber extends GenericSlamElevator<Climber.Goal> {
      * A command which sets to idle, ejects, and then sets to idle again.
      */
     protected Command systemCheckCommand() {
-        return Commands.sequence(
-                Commands.runOnce(() -> goal = Goal.STOP),
-                Commands.run(() -> goal = Goal.EXTEND).withTimeout(5),
-                Commands.runOnce(() -> {
+        return run(c -> {
+                goal = Goal.EXTEND;
+                c.wait(org.wpilib.units.Units.Seconds.of(5));
                     if (!extended()) {
                         addFault(
                                 "[System Check] " + getName() + " failed to extend fully",
                                 false, true);
                     }
-                }),
+
                 //go back down
-                Commands.run(() -> goal = Goal.RETRACT).withTimeout(5),
-                Commands.runOnce(() -> {
+                goal = Goal.RETRACT;
+                c.wait(org.wpilib.units.Units.Seconds.of(5));
                     if (!retracted()) {
                         addFault(
                                 "[System Check] " + getName() + " failed to retract fully",
                                 false, true);
                     }
-                }),
-                Commands.runOnce(() -> goal = Goal.RETRACT));
+
+        }).whenCanceled(() -> goal = Goal.STOP).named("Check climber");
     }
 }

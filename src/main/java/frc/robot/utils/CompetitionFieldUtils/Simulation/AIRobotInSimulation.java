@@ -1,5 +1,6 @@
 package frc.robot.utils.CompetitionFieldUtils.Simulation;
 
+import frc.robot.utils.drive.PathPlannerAdapter;
 import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.PIDConstants;
@@ -15,11 +16,7 @@ import org.wpilib.math.util.Units;
 import org.wpilib.driverstation.*;
 import org.wpilib.driverstation.NiDsXboxController;
 import org.wpilib.tunable.Selectable;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SequentialCommandGroup;
-import org.wpilib.command2.button.RobotModeTriggers;
+import org.wpilib.command3.Command;
 import frc.robot.Robot;
 import frc.robot.RobotContainer;
 import frc.robot.utils.CompetitionFieldUtils.FieldConstants;
@@ -81,40 +78,40 @@ public class AIRobotInSimulation {
 
         public static void startOpponentRobotSimulations() {
                 try {
-                        
+
                         instances[0] = new AIRobotInSimulation(
                                         PathPlannerPath.fromPathFile("opponent cycle path 0"),
-                                        Commands.none(),
+                                        Command.noRequirements(c -> {}).named("Do nothing"),
                                         PathPlannerPath.fromPathFile("opponent cycle path 0 reversed"),
-                                        Commands.none(),
+                                        Command.noRequirements(c -> {}).named("Do nothing"),
                                         ROBOT_QUEENING_POSITIONS[0],
                                         1, getIsAlliancePartner(ROBOTS_STARTING_POSITIONS[0]));
                         instances[1] = new AIRobotInSimulation(
                                         PathPlannerPath.fromPathFile("opponent cycle path 1"),
                                         doNothing(),
                                         PathPlannerPath.fromPathFile("opponent cycle path 1 reversed"),
-                                        Commands.none(),
+                                        Command.noRequirements(c -> {}).named("Do nothing"),
                                         ROBOT_QUEENING_POSITIONS[1],
                                         2, getIsAlliancePartner(ROBOTS_STARTING_POSITIONS[1]));
                         instances[2] = new AIRobotInSimulation(
                                         PathPlannerPath.fromPathFile("opponent cycle path 2"),
                                         doNothing(),
                                         PathPlannerPath.fromPathFile("opponent cycle path 2 reversed"),
-                                        Commands.none(),
+                                        Command.noRequirements(c -> {}).named("Do nothing"),
                                         ROBOT_QUEENING_POSITIONS[2],
                                         3, getIsAlliancePartner(ROBOTS_STARTING_POSITIONS[2]));
                         instances[3] = new AIRobotInSimulation(
                                                 PathPlannerPath.fromPathFile("opponent cycle path 3"),
                                                 doNothing(),
                                                 PathPlannerPath.fromPathFile("opponent cycle path 3 reversed"),
-                                                Commands.none(),
+                                                Command.noRequirements(c -> {}).named("Do nothing"),
                                                 ROBOT_QUEENING_POSITIONS[3],
                                                 4, getIsAlliancePartner(ROBOTS_STARTING_POSITIONS[3]));
                         instances[4] = new AIRobotInSimulation(
                                         PathPlannerPath.fromPathFile("opponent cycle path 4"),
                                         doNothing(),
                                         PathPlannerPath.fromPathFile("opponent cycle path 4 reversed"),
-                                        Commands.none(),
+                                        Command.noRequirements(c -> {}).named("Do nothing"),
                                         ROBOT_QUEENING_POSITIONS[4],
                                         5, getIsAlliancePartner(ROBOTS_STARTING_POSITIONS[4]));
                 } catch (Exception e) {
@@ -125,7 +122,7 @@ public class AIRobotInSimulation {
         }
 
         static private Command doNothing() {
-                return Commands.none();
+                return Command.noRequirements(c -> {}).named("Do nothing");
         }
 
         private final SimplifiedHolonomicDriveSimulation driveSimulation;
@@ -138,27 +135,31 @@ public class AIRobotInSimulation {
                 Selectable<Command> behaviorChooser = new Selectable<>();
                 behaviorChooser.addDefault(
                                 "None",
-                                Commands.run(() -> driveSimulation.setSimulationWorldPose(queeningPose),
-                                                driveSimulation));
+                                driveSimulation.runRepeatedly(() -> driveSimulation.setSimulationWorldPose(queeningPose)).named("Park opponent"));
                 behaviorChooser.add(
                                 "Auto Cycle",
                                 getAutoCycleCommand(segment0, toRunAtEndOfSegment0, segment1, toRunAtEndOfSegment1));
                 behaviorChooser.add(
                                 "Joystick Drive",
                                 getJoystickDriveCommand());
-                behaviorChooser.onChange(selected -> {
-                if (selected != null) CommandScheduler.getInstance().schedule(selected);
-                });
-                if (!isAlliancePartner) {
-                        RobotModeTriggers.autonomous()
-                                        .onTrue(Commands.runOnce(() -> CommandScheduler.getInstance().schedule(behaviorChooser.getSelected())));
-                }
-                RobotModeTriggers.teleop().onTrue(Commands.runOnce(() -> CommandScheduler.getInstance().schedule(behaviorChooser.getSelected())));
-                RobotModeTriggers.disabled().onTrue(Commands.runOnce(() -> {
+                Command behavior = driveSimulation.run(c -> {
+                        Command last = null;
+                        while (true) {
+                                Command selected = behaviorChooser.getSelected();
+                                if (last != selected) {
+                                        if (last != null) c.scheduler().cancel(last);
+                                        if (selected != null) c.fork(selected);
+                                        last = selected;
+                                }
+                                c.yield();
+                        }
+                }).whenExited(() -> {
                         driveSimulation.setSimulationWorldPose(queeningPose);
                         driveSimulation.runChassisSpeeds(new ChassisVelocities(), false);
-                        System.out.println("disabled!!!");
-                }, driveSimulation).ignoringDisable(true));
+                }).named("Opponent " + id);
+                new org.wpilib.command3.Trigger(() -> org.wpilib.driverstation.RobotState.isTeleopEnabled()
+                                || (!isAlliancePartner && org.wpilib.driverstation.RobotState.isAutonomousEnabled()))
+                                .whileTrue(behavior);
 
                 org.wpilib.tunable.Tunables.publish("SmartDashboard/AIRobotBehaviors/Opponent Robot " + id + " Behavior", behaviorChooser);
                 RobotContainer.fieldSimulation.addRobot(driveSimulation);
@@ -167,34 +168,33 @@ public class AIRobotInSimulation {
 
         private Command getAutoCycleCommand(PathPlannerPath segment0, Command toRunAtEndOfSegment0,
                         PathPlannerPath segment1, Command toRunAtEndOfSegment1) {
-                final SequentialCommandGroup cycle = new SequentialCommandGroup();
+                var cycle = new org.wpilib.command3.SequentialGroupBuilder();
                 final Pose2d startingPose = new Pose2d(
                                 segment0.getStartingDifferentialPose().getTranslation(),
                                 segment0.getIdealStartingState().rotation());
-                cycle.addCommands(opponentRobotFollowPath(segment0)
+                cycle = cycle.andThen(opponentRobotFollowPath(segment0)
                                 .andThen(toRunAtEndOfSegment0)
-                                .withTimeout(10));
-                cycle.addCommands(opponentRobotFollowPath(segment1)
+                                .withAutomaticName().withTimeout(org.wpilib.units.Units.Seconds.of(10)));
+                cycle = cycle.andThen(opponentRobotFollowPath(segment1)
                                 .andThen(toRunAtEndOfSegment1)
-                                .withTimeout(10));
+                                .withAutomaticName().withTimeout(org.wpilib.units.Units.Seconds.of(10)));
 
-                return cycle.repeatedly()
-                                .beforeStarting(
-                                                Commands.runOnce(() -> driveSimulation
-                                                                .setSimulationWorldPose(
-                                                                                toCurrentAlliancePose(startingPose))));
+                var loop = cycle.named("Opponent cycle");
+                return driveSimulation.run(c -> {
+                        driveSimulation.setSimulationWorldPose(toCurrentAlliancePose(startingPose));
+                        while (true) c.await(loop);
+                }).named("Cycle opponent");
         }
 
         private Command opponentRobotFollowPath(PathPlannerPath path) {
-                return new FollowPathCommand(
+                return PathPlannerAdapter.follow(driveSimulation, new FollowPathCommand(
                                 path,
                                 driveSimulation::getSimulatedDriveTrainPose,
                                 driveSimulation::getDriveTrainSimulatedChassisSpeedsRobotRelative,
                                 (speeds, feedForwards) -> driveSimulation.runChassisSpeeds(speeds, false),
                                 driveController,
                                 robotConfig,
-                                () -> Robot.isRed,
-                                driveSimulation);
+                                () -> Robot.isRed));
         }
 
         private Command getJoystickDriveCommand() {
@@ -217,16 +217,14 @@ public class AIRobotInSimulation {
                                 opponentDriverStationFacing = () -> new Rotation2d(Math.PI);
                         }
                 }
-                return Commands.run(() -> {
-                        driveSimulation.runChassisSpeeds(
-                                joystickSpeeds.get()
-                                        ,
-                                        opponentDriverStationFacing.get());
-                        System.out.println("joystick speeds: " + joystick.getLeftY());
-                        System.out.println("id: " + id);
-                }, driveSimulation)
-                                .beforeStarting(() -> driveSimulation.setSimulationWorldPose(
-                                                toCurrentAlliancePose(ROBOTS_STARTING_POSITIONS[id - 1])));
+                return driveSimulation.run(c -> {
+                        driveSimulation.setSimulationWorldPose(toCurrentAlliancePose(ROBOTS_STARTING_POSITIONS[id - 1]));
+                        while (true) {
+                                driveSimulation.runChassisSpeeds(joystickSpeeds.get(), opponentDriverStationFacing.get());
+                                c.yield();
+                        }
+                }).whenExited(() -> driveSimulation.runChassisSpeeds(new ChassisVelocities(), false))
+                                .named("Drive opponent");
         }
 
         public static Pose2d[] getOpponentRobotPoses() {

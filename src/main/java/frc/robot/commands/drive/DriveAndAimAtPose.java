@@ -1,11 +1,13 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.littletonrobotics.junction.Logger;
 
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -13,7 +15,7 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.drive.DrivetrainS;
@@ -24,7 +26,25 @@ import frc.robot.utils.drive.DriveConstants;
 /**
  * Aims AT a pose, while driving to it. Only takes a
  */
-public class DriveAndAimAtPose extends Command {
+public class DriveAndAimAtPose implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "DriveAndAimAtPose"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
 	private final DrivetrainS drive;
 	private final Supplier<Translation2d> poseSupplier;
 	private final ProfiledPIDController driveController;
@@ -33,17 +53,17 @@ public class DriveAndAimAtPose extends Command {
 	private Translation2d lastSetpointTranslation;
 	private double driveErrorAbs;
 	private final boolean overrideUserControl;
-	private final LoggableTunedNumber 
-	driveKp = new LoggableTunedNumber("AimToPose/driveKp", 5, TuningConstants.isTuningMacros), 
-	driveKd = new LoggableTunedNumber("AimToPose/driveKd", 3, TuningConstants.isTuningMacros), 
-	driveTolerance = new LoggableTunedNumber("AimToPose/driveTolerance", .015, TuningConstants.isTuningMacros), 
-	maxThetaSpeed = new LoggableTunedNumber("AimToPose/maxThetaSpeed", Math.PI*2, TuningConstants.isTuningMacros), 
-	thetaKp = new LoggableTunedNumber("AimToPose/thetaKp", 5, TuningConstants.isTuningMacros), 
-	thetaKd = new LoggableTunedNumber("AimToPose/thetaKd", 5, TuningConstants.isTuningMacros), 
-	thetaTolerance = new LoggableTunedNumber("AimToPose/thetaTolerance", Units.degreesToRadians(1), TuningConstants.isTuningMacros), 
-	ffMaxRadius = new LoggableTunedNumber("AimToPose/ffMaxRadius", 2, TuningConstants.isTuningMacros), 
-	ffMinRadius = new LoggableTunedNumber("AimToPose/ffMinRadius", .125, TuningConstants.isTuningMacros); 
-	
+	private final LoggableTunedNumber
+	driveKp = new LoggableTunedNumber("AimToPose/driveKp", 5, TuningConstants.isTuningMacros),
+	driveKd = new LoggableTunedNumber("AimToPose/driveKd", 3, TuningConstants.isTuningMacros),
+	driveTolerance = new LoggableTunedNumber("AimToPose/driveTolerance", .015, TuningConstants.isTuningMacros),
+	maxThetaSpeed = new LoggableTunedNumber("AimToPose/maxThetaSpeed", Math.PI*2, TuningConstants.isTuningMacros),
+	thetaKp = new LoggableTunedNumber("AimToPose/thetaKp", 5, TuningConstants.isTuningMacros),
+	thetaKd = new LoggableTunedNumber("AimToPose/thetaKd", 5, TuningConstants.isTuningMacros),
+	thetaTolerance = new LoggableTunedNumber("AimToPose/thetaTolerance", Units.degreesToRadians(1), TuningConstants.isTuningMacros),
+	ffMaxRadius = new LoggableTunedNumber("AimToPose/ffMaxRadius", 2, TuningConstants.isTuningMacros),
+	ffMinRadius = new LoggableTunedNumber("AimToPose/ffMinRadius", .125, TuningConstants.isTuningMacros);
+
 	public DriveAndAimAtPose(DrivetrainS drive,
 			Supplier<Translation2d> poseSupplier, double givenMaxVelocity,
 			boolean overrideUserControl) {
@@ -57,7 +77,7 @@ public class DriveAndAimAtPose extends Command {
 						DriveConstants.maxRotationalAcceleration.get()));
 		this.thetaController.enableContinuousInput(-Math.PI, Math.PI);
 		this.overrideUserControl = overrideUserControl;
-		addRequirements(drive);
+		requirements = Set.of(drive);
 	}
 
 	public void updateConstraints(double givenMaxVelocity) {
@@ -66,8 +86,7 @@ public class DriveAndAimAtPose extends Command {
 						DriveConstants.maxTranslationalAcceleration.get()));
 	}
 
-	@Override
-	public void initialize() {
+	private void reset() {
 		var currentPose = drive.getLookAheadPose();
 		driveController.reset(
 				currentPose.getTranslation().getDistance(poseSupplier.get()),
@@ -81,14 +100,13 @@ public class DriveAndAimAtPose extends Command {
 										.getX()));
 		lastSetpointTranslation = drive.getLookAheadPose().getTranslation();
 		thetaController.reset(currentPose.getRotation().getRadians(),
-				drive.getRotation2d().getRadians());
+				drive.getFieldVelocity().dtheta);
 		if (overrideUserControl)
 			RobotContainer.userDrive = false; //stop user control
 		isFinished = false;
 	}
 
-	@Override
-	public void execute() {
+	private void update() {
 		var currentPose = drive.getLookAheadPose();
 		var targetPose = poseSupplier.get();
 		LoggableTunedNumber.ifChanged(hashCode(), () -> {
@@ -101,7 +119,7 @@ public class DriveAndAimAtPose extends Command {
 		}, driveKp, driveKd, driveTolerance, thetaKp, thetaKd, thetaTolerance);
 		double currentDistance = currentPose.getTranslation()
 				.getDistance(poseSupplier.get());
-		//how fast should we be moving relative to distance? use circles based off relative distances to figure that out. 
+		//how fast should we be moving relative to distance? use circles based off relative distances to figure that out.
 		double ffScaler = frc.robot.utils.maths.CommonMath.clamp((currentDistance - ffMinRadius.get())
 				/ (ffMaxRadius.get() - ffMinRadius.get()), 0.0, 1.0);
 		driveErrorAbs = currentDistance;
@@ -152,7 +170,7 @@ public class DriveAndAimAtPose extends Command {
 	}
 
 	@Override
-	public void end(boolean interrupted) {
+	public void onExit() {
 		System.out.println("DriveAndAimToPose ended");
 		//force angle rider to be empty
 		RobotContainer.angleOverrider = Optional.empty();
@@ -160,7 +178,4 @@ public class DriveAndAimAtPose extends Command {
 			RobotContainer.userDrive = true; //give user control
 		drive.stopModules();
 	}
-
-	@Override
-	public boolean isFinished() { return isFinished; }
 }

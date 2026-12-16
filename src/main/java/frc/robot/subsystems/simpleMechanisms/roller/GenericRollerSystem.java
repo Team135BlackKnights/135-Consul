@@ -46,12 +46,10 @@ public abstract class GenericRollerSystem<G extends GenericRollerSystem.Goal> ex
 
   public GenericRollerSystem(String name, GenericRollerSystemIO io, Ownership ownership,
       RollerProtection protection, double radius, double freeSpeed) {
-    super(name);
+    super(name, ownership == Ownership.SCHEDULER);
     this.protection = protection;
     this.radius = radius;
     this.freeSpeed = freeSpeed;
-    if (ownership == Ownership.PARENT)
-      org.wpilib.command2.CommandScheduler.getInstance().unregisterSubsystem(this);
     this.name = name;
     this.io = io;
 

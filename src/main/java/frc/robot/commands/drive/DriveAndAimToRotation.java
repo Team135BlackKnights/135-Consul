@@ -1,5 +1,8 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -9,7 +12,7 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.drive.DrivetrainS;
 import frc.robot.utils.drive.DriveConstants;
@@ -19,7 +22,7 @@ import frc.robot.utils.drive.DriveConstants;
 	 *
 	 * @param drive The drivetrain subsystem.
 	 * @param args  Flexible arguments for initialization:
-	 * 
+	 *
 	 *              <ul>
 	 *              <li><b>Position: (pick ONE)</b>
 	 *              <ul>
@@ -49,23 +52,60 @@ import frc.robot.utils.drive.DriveConstants;
 	 *              otherwise using false as default.</li>
 	 *              </ul>
 	 */
-public class DriveAndAimToRotation extends Command {
+public class DriveAndAimToRotation implements Command {
+
+	@Override
+	public String name() { return "DriveAndAimToRotation"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return Set.of(drive, DrivetrainS.headingFeedback); }
+
+	@Override
+	public void run(Coroutine c) {
+		RobotContainer.userDrive = false;
+		thetaControllerCommand = new AimToRotation(rotationSupplier, drive, constraints);
+		lastTolerance = toleranceSupplier.get();
+		driveControllerCommand = new DriveToTranslation(drive, positionSupplier, constraints, lastTolerance, isAuto);
+		thetaControllerCommand.reset();
+		driveControllerCommand.reset();
+		while (true) {
+			double tolerance = toleranceSupplier.get();
+			if (tolerance != lastTolerance) {
+				updateConstraints(constraints, tolerance);
+				lastTolerance = tolerance;
+			}
+			thetaControllerCommand.update();
+			driveControllerCommand.update();
+			if (driveControllerCommand.atGoal() && thetaControllerCommand.atGoal()) return;
+			c.yield();
+		}
+	}
+
 	private final DrivetrainS drive;
 	private final Supplier<Translation2d> positionSupplier;
 	private final Supplier<Rotation2d> rotationSupplier;
 	private final Supplier<Double> toleranceSupplier;
 	private AimToRotation thetaControllerCommand;
 	private DriveToTranslation driveControllerCommand;
-	private boolean isFinished = false;
+
 	private final boolean isAuto;
 	private PathConstraints constraints;
-	private double lastTolerance = 0;
+	private double lastTolerance;
+
+	public DriveAndAimToRotation(DrivetrainS drive, Pose2d goal, Supplier<PathConstraints> constraints, double tolerance) {
+		this.drive = drive;
+		this.positionSupplier = goal::getTranslation;
+		this.rotationSupplier = goal::getRotation;
+		this.constraints = constraints.get();
+		this.toleranceSupplier = () -> tolerance;
+		this.isAuto = false;
+	}
 	/**
 	 * Initializes the command with flexible arguments.
 	 *
 	 * @param drive The drivetrain subsystem.
 	 * @param args  Flexible arguments for initialization:
-	 * 
+	 *
 	 *              <ul>
 	 *              <li><b>Position: (pick ONE)</b>
 	 *              <ul>
@@ -123,7 +163,7 @@ public class DriveAndAimToRotation extends Command {
 				} else if (supplier.get() instanceof PathConstraints){
 					pathConstraints =(PathConstraints) supplier.get();
 				}
-				
+
 				else {
 					throw new IllegalArgumentException("Unexpected supplier type: " + supplier.get().getClass().getSimpleName());
 				}
@@ -150,7 +190,6 @@ public class DriveAndAimToRotation extends Command {
 		this.toleranceSupplier = toleranceSupplier;
 		this.positionSupplier = position;
 		this.rotationSupplier = rotation;
-		// Don't require the drive system as the translation controller will handle it
 	}
 
 	public void updateConstraints(PathConstraints constraints) {
@@ -164,55 +203,18 @@ public class DriveAndAimToRotation extends Command {
 		thetaControllerCommand.updateConstraints(constraints);
 	}
 	@Override
-	public void initialize() {
-		isFinished = false;
-		RobotContainer.userDrive = false;
-		thetaControllerCommand = new AimToRotation(rotationSupplier, drive, constraints);
-
-		System.out.println("Branch score location not provided");
-		driveControllerCommand = new DriveToTranslation(drive, isAuto, positionSupplier, constraints);
-		thetaControllerCommand.initialize();
-		driveControllerCommand.initialize();
-        updateConstraints(constraints, toleranceSupplier.get());
-		System.out.println("DriveAndAimToRotation initialized");
-	}
-
-
-	@Override
-	public void execute() {
-		if ((driveControllerCommand.atGoal())
-				&& (thetaControllerCommand.atGoal())) {
-			isFinished = true;
-		} else {
-			if (toleranceSupplier.get() != lastTolerance){
-				updateConstraints(constraints);
-				lastTolerance = toleranceSupplier.get();
-			}
-			thetaControllerCommand.execute();
-			driveControllerCommand.execute();
-		}
-	}
-
-	@Override
-	public void end(boolean interrupted) {
+	public void onExit() {
 		if (thetaControllerCommand != null) {
-			thetaControllerCommand.end(interrupted);
+			thetaControllerCommand.onExit();
 		}
 		if (driveControllerCommand != null) {
-			driveControllerCommand.end(interrupted);
+			driveControllerCommand.onExit();
 		}
 		// force angle rider to be empty
 		RobotContainer.angleOverrider = Optional.empty();
 		RobotContainer.angularSpeed = 0;
 		RobotContainer.userDrive = true;
-		if (!interrupted) {
-			System.out.println("DriveAndAimToRotation finished");
-		}
-		drive.stopModules();
-	}
 
-	@Override
-	public boolean isFinished() {
-		return isFinished;
+		drive.stopModules();
 	}
 }

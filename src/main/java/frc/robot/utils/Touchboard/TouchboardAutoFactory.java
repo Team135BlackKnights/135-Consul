@@ -2,7 +2,7 @@ package frc.robot.utils.Touchboard;
 
 import org.wpilib.math.geometry.*;
 import org.wpilib.math.util.Units;
-import org.wpilib.command2.*;
+import org.wpilib.command3.*;
 
 import frc.robot.utils.CompetitionFieldUtils.FieldConstants;
 import frc.robot.utils.GeomUtil;
@@ -26,10 +26,10 @@ public class TouchboardAutoFactory {
     private final DrivetrainS drivetrainS;
 
     private final Supplier<Command> intakeCommandSupplier;
-    private final Set<Subsystem> intakeRequirements;
+    private final Set<Mechanism> intakeRequirements;
 
     private final Supplier<Command> shootCommandSupplier;
-    private final Set<Subsystem> shootRequirements;
+    private final Set<Mechanism> shootRequirements;
 
     private final LoggableTunedNumber shootRadiusMeters = new LoggableTunedNumber("Touchboard/shootRadiusMeters", 2.5,
             TuningConstants.isTuningMacros);
@@ -44,9 +44,9 @@ public class TouchboardAutoFactory {
             LocalADStarAK pathFinder,
             DrivetrainS drivetrainS,
             Supplier<Command> intakeCommandSupplier,
-            Set<Subsystem> intakeRequirements,
+            Set<Mechanism> intakeRequirements,
             Supplier<Command> shootCommandSupplier,
-            Set<Subsystem> shootRequirements
+            Set<Mechanism> shootRequirements
 
     ) {
         this.pathFinder = pathFinder;
@@ -60,7 +60,7 @@ public class TouchboardAutoFactory {
     public Command build(TouchboardAutoPlan plan) {
         List<TouchboardAutoPlan.Step> steps = (plan.steps == null) ? List.of() : plan.steps;
 
-        Command seq = Commands.print("Starting Touchboard Plan v" + plan.version);
+        var seq = new org.wpilib.command3.SequentialGroupBuilder();
 
         for (int i = 0; i < steps.size(); i++) {
             TouchboardAutoPlan.Step step = steps.get(i);
@@ -70,12 +70,12 @@ public class TouchboardAutoFactory {
                 seq = seq.andThen(holdUntilTimeRemaining(step.atSecondsRemaining));
             }
 
-            Set<Subsystem> reqs = new java.util.HashSet<>();
+            Set<Mechanism> reqs = new java.util.HashSet<>();
             reqs.add(drivetrainS);
             if (intakeRequirements != null) reqs.addAll(intakeRequirements);
             if (shootRequirements != null) reqs.addAll(shootRequirements);
-            seq = seq.andThen(Commands.print("Running " + step.type)
-                .andThen(Commands.defer(() ->commandForStep(step, next), reqs)));
+            seq = seq.andThen(Command.requiring(reqs).executing(c -> c.await(commandForStep(step, next)))
+                    .named("Run " + step.type));
 
             // If this step was a "return trench" (NOT followed by INTAKE) and next step is
             // timed,
@@ -87,12 +87,12 @@ public class TouchboardAutoFactory {
             }
         }
 
-        return seq;
+        return seq.named("Touchboard plan v" + plan.version);
     }
 
     private Command commandForStep(TouchboardAutoPlan.Step step, TouchboardAutoPlan.Step next) {
         if (step == null || step.type == null)
-            return Commands.none();
+            return Command.noRequirements(c -> {}).named("Do nothing");
 
         switch (step.type) {
             case INTAKE:
@@ -100,11 +100,8 @@ public class TouchboardAutoFactory {
                 if (step.untilSecondsRemaining == null) {
                     return deferIntake();
                 }
-                return Commands.deadline(
-                        Commands.waitUntil(
-                                () -> 
-                                     AutoTime.remaining() <= step.untilSecondsRemaining),
-                        deferIntake());
+                return Command.parallel(Command.waitUntil(() -> AutoTime.remaining() <= step.untilSecondsRemaining)
+                        .named("Intake deadline")).optional(deferIntake()).named("Timed intake");
             case TRENCH: {
                 TouchboardAutoPlan.TrenchChoice choice = (step.choice == null) ? TouchboardAutoPlan.TrenchChoice.BEST
                         : step.choice;
@@ -125,7 +122,7 @@ public class TouchboardAutoFactory {
                 Logger.recordOutput("Auto/Trench", trenchEntrance);
                 return goToNoHardLineup(trenchEntrance, 4.0, new Rotation2d(-Math.PI / 2.0), Units.inchesToMeters(6))
                         .andThen(goToNoHardLineup(stopPose, 0, new Rotation2d(),
-                                Units.inchesToMeters(6)));
+                                Units.inchesToMeters(6))).named("Return trench");
             }
 
             case CHUTE: {
@@ -147,7 +144,7 @@ public class TouchboardAutoFactory {
             }
 
             default:
-                return Commands.none();
+                return Command.noRequirements(c -> {}).named("Do nothing");
         }
     }
 
@@ -156,16 +153,11 @@ public class TouchboardAutoFactory {
      * until match time <= tRem
      */
     private Command holdUntilTimeRemaining(double tRem) {
-        Command wait = Commands.waitUntil(() -> AutoTime.isRunning() && AutoTime.remaining() <= tRem);
-
-        Command stopDrive = Commands.run(drivetrainS::stopModules, drivetrainS);
-
-        Command shootGate = Commands.either(
-                deferShoot(),
-                Commands.none(),
-                this::inAllianceZone);
-
-        return Commands.deadline(wait, stopDrive.alongWith(shootGate));
+        return drivetrainS.run(c -> {
+            c.fork(drivetrainS.runRepeatedly(drivetrainS::stopModules).named("Hold drive"));
+            if (inAllianceZone()) c.fork(deferShoot());
+            c.waitUntil(() -> AutoTime.isRunning() && AutoTime.remaining() <= tRem);
+        }).named("Wait for next step");
     }
 
     private Pose2d trenchEntrancePose(TouchboardAutoPlan.TrenchChoice choice) {
@@ -270,29 +262,27 @@ public class TouchboardAutoFactory {
     }
 
     private Command deferIntake() {
-        return Commands.defer(intakeCommandSupplier, intakeRequirements);
+        return Command.requiring(intakeRequirements == null ? Set.of() : intakeRequirements)
+                .executing(c -> c.await(intakeCommandSupplier.get())).named("Intake");
     }
 
     private Command deferShoot() {
-        return Commands.defer(shootCommandSupplier, shootRequirements);
+        return Command.requiring(shootRequirements == null ? Set.of() : shootRequirements)
+                .executing(c -> c.await(shootCommandSupplier.get())).named("Shoot");
     }
 
     private Command goToNoHardLineup(Pose2d targetPoseBlue, double vel, Rotation2d entryAngle, double endDistMeters) {
-        return Commands.defer(
-                () -> PathFinder.goToPose(
+        return drivetrainS.run(c -> c.await(PathFinder.goToPose(
                         GeomUtil.apply(targetPoseBlue, false),
                         () -> DriveConstants.pathConstraints,
-                        drivetrainS, true, vel, endDistMeters, endDistMeters),
-                Set.of(drivetrainS));
+                        drivetrainS, true, vel, endDistMeters, endDistMeters))).named("Drive to target");
     }
 
     private Command goToHardLineup(Pose2d targetPoseBlue, double vel, Rotation2d entryAngle, double endDistMeters) {
-        return Commands.defer(
-                () -> PathFinder.goToPose(
+        return drivetrainS.run(c -> c.await(PathFinder.goToPose(
                         GeomUtil.apply(targetPoseBlue, false),
                         () -> DriveConstants.pathConstraints,
-                        drivetrainS, false, vel, Math.max(1, endDistMeters), endDistMeters),
-                Set.of(drivetrainS));
+                        drivetrainS, false, vel, Math.max(1, endDistMeters), endDistMeters))).named("Drive to target");
     }
 
     private boolean inAllianceZone() {
