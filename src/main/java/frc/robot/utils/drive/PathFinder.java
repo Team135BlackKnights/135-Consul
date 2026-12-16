@@ -26,12 +26,23 @@ import org.wpilib.system.Filesystem;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import frc.robot.RobotContainer;
+import frc.robot.utils.autopilot.APTarget;
+import frc.robot.commands.drive.AutoPilotAlign;
 import frc.robot.commands.drive.DriveAndAimToRotation;
 import frc.robot.commands.drive.DriveToLine;
 import frc.robot.subsystems.drive.DrivetrainS;
 import java.lang.Double;
 public class PathFinder {
-	// AutoPilot-specific helpers are disabled until a 2027-compatible vendordep is published.
+	public static Command goToAutoPilotPose(LocalADStarAK adStar, APTarget target, DrivetrainS drive,
+			Supplier<PathConstraints> constraints, double beelineMeters, double tolerance) {
+		return new AutoPilotAlign(adStar, target, drive, 2).until(() -> {
+			return drive.getPose().getTranslation().getDistance(target.getReference().getTranslation()) < beelineMeters;
+		}).andThen(
+				new DriveAndAimToRotation(drive, target.getReference(), constraints, (Supplier<Double>)() -> tolerance)).until(
+						() -> drive.getPose().getTranslation()
+								.getDistance(target.getReference().getTranslation()) < tolerance);
+	}
+
 
 	/**
 	 * Goes to a given pose with the speed constraints, and will ALWAYS end

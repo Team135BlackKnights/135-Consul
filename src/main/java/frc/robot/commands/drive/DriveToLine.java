@@ -140,7 +140,7 @@ public class DriveToLine extends Command {
         double distanceToLine = currentPose.getDistance(closestPoint);
 
         boolean withinTolerance = distanceToLine < tolerance;
-        Rotation2d angleToTarget = currentPose.minus(closestPoint).getAngle();
+        Rotation2d angleToTarget = currentPose.minus(closestPoint).getAngle().orElse(Rotation2d.ZERO);
         double driveVelocityScalar = driveController.calculate(distanceToLine, 0.0);
 
         Translation2d driveVelocity = new Pose2d(new Translation2d(), angleToTarget)

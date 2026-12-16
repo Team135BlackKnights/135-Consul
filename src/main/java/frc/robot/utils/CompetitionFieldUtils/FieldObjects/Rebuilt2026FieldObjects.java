@@ -1,6 +1,6 @@
 package frc.robot.utils.CompetitionFieldUtils.FieldObjects;
 
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 import org.wpilib.math.geometry.*;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.Units;
@@ -176,7 +176,7 @@ public final class Rebuilt2026FieldObjects {
 		}
 		@Override
 		public Pose3d getPose3d() {
-			double currentTime = Logger.getTimestamp();
+			double currentTime = frc.robot.utils.maths.TimeUtil.getLogTimeSeconds();
 			// set the pose's rotation
 			Pose3d manipulatorPose3d = RobotContainer.fieldSimulation
 					.getMainDriveSimulation().getPose3d().plus(new Transform3d(

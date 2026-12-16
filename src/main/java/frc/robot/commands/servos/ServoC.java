@@ -1,6 +1,6 @@
 package frc.robot.commands.servos;
 import org.wpilib.command2.Command;
-import org.wpilib.smartdashboard.SmartDashboard;
+import org.wpilib.networktables.NetworkTableInstance;
 import frc.robot.subsystems.servos.ServoS;
 import frc.robot.utils.servos.ServoConstantContainer.ServoNames;
 public class ServoC extends Command{
@@ -19,8 +19,8 @@ public class ServoC extends Command{
 		//servoS.setServoDegrees(-110, ServoNames.leftServo);
 		//servoS.setServoDegrees(45, ServoNames.rightServo);
 		//servoS.setServoPercent(1); //go to 90
-		SmartDashboard.putNumber("current pos LEFT", servoS.getServoDegrees(ServoNames.leftServo));
-		SmartDashboard.putNumber("current pos RIGHT", servoS.getServoDegrees(ServoNames.rightServo));
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("current pos LEFT").setDouble(servoS.getServoDegrees(ServoNames.leftServo));
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("current pos RIGHT").setDouble(servoS.getServoDegrees(ServoNames.rightServo));
 	}
 	@Override
 	public void end(boolean interrupted){

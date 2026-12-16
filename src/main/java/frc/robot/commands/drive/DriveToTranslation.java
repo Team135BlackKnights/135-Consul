@@ -48,7 +48,7 @@ public class DriveToTranslation extends Command {
 			"DriveToPose/FFMinRadius");
 	private static final LoggableTunedNumber ffMaxRadius = new LoggableTunedNumber(
 			"DriveToPose/FFMaxRadius");
-	private Supplier<Translation2d> linearFF = () -> Translation2d.kZero;
+	private Supplier<Translation2d> linearFF = () -> Translation2d.ZERO;
 	private boolean hasPose = false;
 	// Default the TunedNumbers on boot
 	static {
@@ -148,7 +148,7 @@ public class DriveToTranslation extends Command {
 						-fieldVelocityTranslation
 								.rotateBy(poseSupplier.get()
 										.minus(currentPose.getTranslation())
-										.getAngle()
+										.getAngle().orElse(Rotation2d.ZERO)
 										.unaryMinus())
 								.getX()));
 		updateConstraints(pathConstraints, tolerance);
@@ -208,7 +208,7 @@ public class DriveToTranslation extends Command {
 				.transformBy(GeomUtil.toTransform2d(driveController.getSetpoint().position, 0.0))
 				.getTranslation();
 		Translation2d driveVelocity = new Pose2d(
-				Translation2d.kZero,
+				Translation2d.ZERO,
 				new Rotation2d(
 						Math.atan2(
 								currentPose.getTranslation().getY() - targetPose.getY(),

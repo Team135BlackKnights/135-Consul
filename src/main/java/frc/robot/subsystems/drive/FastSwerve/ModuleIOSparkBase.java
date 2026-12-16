@@ -44,6 +44,8 @@ public class ModuleIOSparkBase implements ModuleIO {
         // Hardware objects
         private final SparkBase driveSpark;
         private final SparkBase turnSpark;
+        private static final double wheelRadiansPerRotation = (2.0 * Math.PI / DriveConstants.TrainConstants.kDriveMotorGearRatioLow);
+        private static final double wheelRadiansPerSecondPerRpm = wheelRadiansPerRotation / 60.0;
         private final RelativeEncoder driveEncoder;
         private final SparkAnalogSensor turnEncoder;
         private final boolean turnInverted;
@@ -71,16 +73,16 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 zeroRotation = new Rotation2d(DriveConstants.kFrontLeftAbsEncoderOffsetRad);
                                 driveSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 turnSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontLeftTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontLeftTurningPort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontLeftTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontLeftTurningPort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 driveInverted = DriveConstants.kFrontLeftDriveReversed;
@@ -92,16 +94,16 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 zeroRotation = new Rotation2d(DriveConstants.kFrontRightAbsEncoderOffsetRad);
                                 driveSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 turnSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontRightTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontRightTurningPort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kFrontRightTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kFrontRightTurningPort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 driveInverted = DriveConstants.kFrontRightDriveReversed;
@@ -113,16 +115,16 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 zeroRotation = new Rotation2d(DriveConstants.kBackLeftAbsEncoderOffsetRad);
                                 driveSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 turnSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackLeftTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackLeftTurningPort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackLeftTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackLeftTurningPort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 driveInverted = DriveConstants.kBackLeftDriveReversed;
@@ -136,16 +138,16 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 zeroRotation = new Rotation2d(DriveConstants.kBackRightAbsEncoderOffsetRad);
                                 driveSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 turnSpark = switch (DriveConstants.robotMotorController) {
                                         case NEO_SPARK_MAX -> new SparkFlex(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackRightTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackRightTurningPort, MotorType.kBrushless);
                                         case VORTEX_SPARK_FLEX -> new SparkMax(
-                                                        DriveConstants.rioCanBusId, DriveConstants.kBackRightTurningPort, MotorType.kBrushless);
+                                                        DriveConstants.drivetrainPort, DriveConstants.kBackRightTurningPort, MotorType.kBrushless);
                                         default -> throw new IllegalArgumentException("Invalid motor controller type");
                                 };
                                 driveInverted = DriveConstants.kBackRightDriveReversed;
@@ -167,18 +169,10 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 .idleMode(IdleMode.kBrake)
                                 .smartCurrentLimit(DriveConstants.kMaxDriveCurrent)
                                 .voltageCompensation(12.0);
-                driveConfig.encoder
-                                .positionConversionFactor(
-                                                2 * Math.PI / DriveConstants.TrainConstants.kDriveMotorGearRatioLow)
-                                .velocityConversionFactor((2 * Math.PI) / 60.0
-                                                / DriveConstants.TrainConstants.kDriveMotorGearRatioLow)
-                                .uvwMeasurementPeriod(10)
-                                .uvwAverageDepth(2);
+                driveConfig.encoder.quadratureMeasurementPeriod(10).quadratureAverageDepth(2);
                 driveConfig.closedLoop
                                 .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-                                .pid(DriveConstants.overallTurningMotorConstantContainer.getP(),
-                                                DriveConstants.overallTurningMotorConstantContainer.getI(),
-                                                DriveConstants.overallTurningMotorConstantContainer.getD());
+                                .pid(DriveConstants.overallTurningMotorConstantContainer.getP() * wheelRadiansPerSecondPerRpm, DriveConstants.overallTurningMotorConstantContainer.getI() * wheelRadiansPerSecondPerRpm, DriveConstants.overallTurningMotorConstantContainer.getD() * wheelRadiansPerSecondPerRpm);
                 driveConfig.signals
                                 .primaryEncoderPositionAlwaysOn(true)
                                 .primaryEncoderPositionPeriodMs((int) (1000.0 / DriveConstants.TrainConstants.odomHz))
@@ -202,18 +196,13 @@ public class ModuleIOSparkBase implements ModuleIO {
                                 .idleMode(IdleMode.kBrake)
                                 .smartCurrentLimit(DriveConstants.kMaxTurnCurrent)
                                 .voltageCompensation(12.0);
-                turnConfig.analogSensor
-                                .inverted(turnEncoderInverted)
-                                .positionConversionFactor(2 * Math.PI)
-                                .velocityConversionFactor(2 * Math.PI / 60);
+                turnConfig.analogSensor.inverted(turnEncoderInverted);
                 turnConfig.closedLoop
                                 .feedbackSensor(FeedbackSensor.kAnalogSensor)
                                 .positionWrappingEnabled(true)
-                                .positionWrappingInputRange(-Math.PI * RobotController.getVoltage3V3(),
-                                                Math.PI * RobotController.getVoltage3V3())
-                                .pid(DriveConstants.overallTurningMotorConstantContainer.getP(),
-                                                DriveConstants.overallTurningMotorConstantContainer.getI(),
-                                                DriveConstants.overallTurningMotorConstantContainer.getD());
+                                .positionWrappingInputRange(-RobotController.getVoltage3V3() / 2.0,
+                                                RobotController.getVoltage3V3() / 2.0)
+                                .pid(DriveConstants.overallTurningMotorConstantContainer.getP() * (2.0 * Math.PI), DriveConstants.overallTurningMotorConstantContainer.getI() * (2.0 * Math.PI), DriveConstants.overallTurningMotorConstantContainer.getD() * (2.0 * Math.PI));
                 turnConfig.signals
                                 .analogPositionAlwaysOn(true)
                                 .analogPositionPeriodMs((int) (1000.0 / DriveConstants.TrainConstants.odomHz))
@@ -230,16 +219,16 @@ public class ModuleIOSparkBase implements ModuleIO {
                                                 PersistMode.kPersistParameters));
 
                 // Create odometry queues
-                drivePositionQueue = OdometryThread.registerInput(() -> driveEncoder.getPosition().get());
-                turnPositionQueue = OdometryThread.registerInput(() -> turnEncoder.getPosition().get());
+                drivePositionQueue = OdometryThread.registerInput(() -> driveEncoder.getPosition().get() * wheelRadiansPerRotation);
+                turnPositionQueue = OdometryThread.registerInput(() -> turnEncoder.getPosition().get() * (2.0 * Math.PI));
         }
 
         @Override
         public void updateInputs(ModuleIOInputs inputs) {
                 // Update drive inputs
                 sparkStickyFault = false;
-                ifOk(driveSpark, () -> driveEncoder.getPosition().get(), (value) -> inputs.drivePositionRads = value);
-                ifOk(driveSpark, () -> driveEncoder.getVelocity().get(), (value) -> inputs.driveVelocityRadsPerSec = value);
+                ifOk(driveSpark, () -> driveEncoder.getPosition().get() * wheelRadiansPerRotation, (value) -> inputs.drivePositionRads = value);
+                ifOk(driveSpark, () -> driveEncoder.getVelocity().get() * wheelRadiansPerSecondPerRpm, (value) -> inputs.driveVelocityRadsPerSec = value);
                 ifOk(
                                 driveSpark,
                                 new DoubleSupplier[] { () -> driveSpark.getAppliedOutput().get(),
@@ -253,14 +242,14 @@ public class ModuleIOSparkBase implements ModuleIO {
                 sparkStickyFault = false;
                 ifOk(
                                 turnSpark,
-                                () -> turnEncoder.getPosition().get(),
+                                () -> turnEncoder.getPosition().get() * (2.0 * Math.PI),
                                 (value) -> {
                                         inputs.turnPosition = new Rotation2d(value).div(RobotController.getVoltage3V3())
                                                         .minus(zeroRotation);
                                         inputs.turnAbsolutePosition = new Rotation2d(value)
                                                         .div(RobotController.getVoltage3V3());
                                 });
-                ifOk(turnSpark, () -> turnEncoder.getVelocity().get(),
+                ifOk(turnSpark, () -> turnEncoder.getVelocity().get() * (2.0 * Math.PI),
                                 (value) -> inputs.turnVelocityRadsPerSec = value / RobotController.getVoltage3V3());
                 ifOk(
                                 turnSpark,
@@ -296,7 +285,7 @@ public class ModuleIOSparkBase implements ModuleIO {
         @Override
         public void runDriveVelocitySetpoint(double velocityRadPerSec, double feedForward) {
                 driveController.setSetpoint(
-                                velocityRadPerSec,
+                                velocityRadPerSec / wheelRadiansPerSecondPerRpm,
                                 ControlType.kVelocity,
                                 ClosedLoopSlot.kSlot0,
                                 feedForward,
@@ -317,7 +306,7 @@ public class ModuleIOSparkBase implements ModuleIO {
                 double pos = MathUtil.inputModulus(
                                 (rotation + zeroRotation.getRadians()) * RobotController.getVoltage3V3(),
                                 -Math.PI * RobotController.getVoltage3V3(), Math.PI * RobotController.getVoltage3V3());
-                turnController.setSetpoint(pos, ControlType.kPosition, ClosedLoopSlot.kSlot0);
+                turnController.setSetpoint(pos / (2.0 * Math.PI), ControlType.kPosition, ClosedLoopSlot.kSlot0);
         }
 
         /** Configure drive PID */
@@ -325,11 +314,8 @@ public class ModuleIOSparkBase implements ModuleIO {
         public void setDrivePID(double kP, double kI, double kD, double kS, double kV) {
                 driveConfig.closedLoop
                                 .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-                                .pid(
-                                                kP,
-                                                kI,
-                                                kD);
-                driveConfig.closedLoop.feedForward.kV(kV);
+                                .pid(kP * wheelRadiansPerSecondPerRpm, kI * wheelRadiansPerSecondPerRpm, kD * wheelRadiansPerSecondPerRpm);
+                driveConfig.closedLoop.feedForward.kV(kV * wheelRadiansPerSecondPerRpm);
                 driveSpark.configureAsync(
                                                 driveConfig, ResetMode.kResetSafeParameters,
                                                 PersistMode.kNoPersistParameters);
@@ -341,11 +327,9 @@ public class ModuleIOSparkBase implements ModuleIO {
                 turnConfig.closedLoop
                                 .feedbackSensor(FeedbackSensor.kAnalogSensor)
                                 .positionWrappingEnabled(true)
-                                .positionWrappingInputRange(-Math.PI * RobotController.getVoltage3V3(),
-                                                Math.PI * RobotController.getVoltage3V3())
-                                .pid(
-                                                kP,
-                                                kI, kD);
+                                .positionWrappingInputRange(-RobotController.getVoltage3V3() / 2.0,
+                                                RobotController.getVoltage3V3() / 2.0)
+                                .pid(kP * (2.0 * Math.PI), kI * (2.0 * Math.PI), kD * (2.0 * Math.PI));
                 turnConfig.closedLoop.feedForward.kS(kS);
                 turnSpark.configureAsync(
                                 turnConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);

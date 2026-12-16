@@ -17,7 +17,7 @@ public class SubsystemFault {
 	public SubsystemFault(String description, boolean isWarning,
 			boolean sticky) {
 		this.description = description;
-		this.timestamp = Logger.getTimestamp();
+		this.timestamp = frc.robot.utils.maths.TimeUtil.getLogTimeSeconds();
 		this.isWarning = isWarning;
 		this.sticky = sticky;
 	}

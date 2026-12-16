@@ -16,7 +16,7 @@ import com.ctre.phoenix6.hardware.ParentDevice;
 
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
-import org.wpilib.smartdashboard.SmartDashboard;
+import org.wpilib.networktables.NetworkTableInstance;
 
 public class ServoS extends SubsystemChecker {
 	private ServoPackage[] servoPackages = {
@@ -85,8 +85,8 @@ public class ServoS extends SubsystemChecker {
 		for (ServoPackage servo : servoPackages) {
 			servo.updateServoSim();
 		}
-		SmartDashboard.putNumber("current pos LEFT", getServoDegrees(ServoNames.leftServo));
-		SmartDashboard.putNumber("current pos RIGHT", getServoDegrees(ServoNames.rightServo));
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("current pos LEFT").setDouble(getServoDegrees(ServoNames.leftServo));
+		NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("current pos RIGHT").setDouble(getServoDegrees(ServoNames.rightServo));
 	}
 
 	@Override

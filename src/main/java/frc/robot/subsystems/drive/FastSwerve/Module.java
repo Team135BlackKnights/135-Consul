@@ -131,7 +131,7 @@ public class Module {
     double currentWheelAngularVel = getVelocityMetersPerSec() / (DriveConstants.TrainConstants.kWheelDiameter.get() / 2.0);
 	double motorTorqueNm = wheelNM.velocity;
     // Now use vendor-specific conversions as before:
-    if ((DriveConstants.robotMotorController == MotorVendor.CTRE_ON_CANIVORE
+    if ((DriveConstants.robotMotorController == MotorVendor.CTRE_ON_SYSTEMCORE
             || DriveConstants.robotMotorController == MotorVendor.CTRE_ON_RIO)
             && Constants.currentMode != Mode.SIM) {
 

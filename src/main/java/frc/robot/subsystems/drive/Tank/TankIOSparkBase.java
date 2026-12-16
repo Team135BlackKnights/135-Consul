@@ -56,23 +56,23 @@ public class TankIOSparkBase implements TankIO {
 	public TankIOSparkBase(GyroIO gyro) {
 		this.gyro = gyro;
 		if (DriveConstants.robotMotorController == MotorVendor.NEO_SPARK_MAX) {
-			leftLeader = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort,
+			leftLeader = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort,
 					MotorType.kBrushless);
-			rightLeader = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort,
+			rightLeader = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort,
 					MotorType.kBrushless);
-			leftFollower = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort,
+			leftFollower = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort,
 					MotorType.kBrushless);
-			rightFollower = new SparkMax(DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort,
+			rightFollower = new SparkMax(DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort,
 					MotorType.kBrushless);
 			sparkConfig = new SparkMaxConfig();
 		} else {
-			leftLeader = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kFrontLeftDrivePort,
+			leftLeader = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kFrontLeftDrivePort,
 					MotorType.kBrushless);
-			rightLeader = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kFrontRightDrivePort,
+			rightLeader = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kFrontRightDrivePort,
 					MotorType.kBrushless);
-			leftFollower = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kBackLeftDrivePort,
+			leftFollower = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kBackLeftDrivePort,
 					MotorType.kBrushless);
-			rightFollower = new SparkFlex(DriveConstants.rioCanBusId, DriveConstants.kBackRightDrivePort,
+			rightFollower = new SparkFlex(DriveConstants.drivetrainPort, DriveConstants.kBackRightDrivePort,
 					MotorType.kBrushless);
 			sparkConfig = new SparkFlexConfig();
 		}
