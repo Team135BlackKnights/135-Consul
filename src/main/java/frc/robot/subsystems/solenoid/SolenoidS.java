@@ -85,8 +85,19 @@ public class SolenoidS extends SubsystemBase { //nothing to check
 	public void stopDoublePulse(){
 		pulseDouble = false;
 	}
-	@Override
-	public void periodic(){
+    private final frc.robot.utils.LoopProfile profile = new frc.robot.utils.LoopProfile();
+
+    @Override
+    public void periodic() {
+        long start = System.nanoTime();
+        try {
+            updatePulses();
+        } finally {
+            profile.sample(getName(), start);
+        }
+    }
+
+    private void updatePulses() {
 		double currentTime = Timer.getTimestamp();
 		if (currentTime - lastSingle > oscillationTime && pulseSingle){
 			lastSingle = currentTime;
