@@ -1,6 +1,6 @@
 package frc.robot.utils.CompetitionFieldUtils.FieldObjects;
 
-import org.wpilib.math.util.Pair;
+import org.wpilib.util.Pair;
 import org.wpilib.math.geometry.*;
 import frc.robot.utils.CompetitionFieldUtils.CompField;
 

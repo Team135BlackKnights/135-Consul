@@ -22,9 +22,9 @@ public class SolenoidS extends SubsystemBase { //nothing to check
 	 * single-action and a double-action solenoid. Also works in sim
 	 */
 	public SolenoidS() {
-		singleSolenoid = new Solenoid(0, PneumaticsModuleType.REV_PH,
+		singleSolenoid = new Solenoid(frc.robot.utils.drive.DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH,
 				SolenoidConstants.singleActingSolenoidChannel);
-		doubleSolenoid = new DoubleSolenoid(0, PneumaticsModuleType.REV_PH,
+		doubleSolenoid = new DoubleSolenoid(frc.robot.utils.drive.DriveConstants.pneumaticHubPort, PneumaticsModuleType.REV_PH,
 				SolenoidConstants.doubleActingSolenoidChannelForward,
 				SolenoidConstants.doubleActingSolenoidChannelBackward);
 		singleSolenoid.setPulseDuration(oscillationTime);
