@@ -23,6 +23,20 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import org.littletonrobotics.junction.Logger;
 
 public abstract class SubsystemChecker extends SubsystemBase {
+    protected final frc.robot.utils.LoopProfile profile = new frc.robot.utils.LoopProfile();
+
+    @Override
+    public final void periodic() {
+        long start = System.nanoTime();
+        try {
+            subsystemPeriodic();
+        } finally {
+            profile.sample(getName(), start);
+        }
+    }
+
+    protected void subsystemPeriodic() {}
+
 	public enum SystemStatus {
 		OK, WARNING, ERROR
 	}
