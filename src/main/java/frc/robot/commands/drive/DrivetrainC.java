@@ -41,22 +41,18 @@ public class DrivetrainC extends Command {
 			DriveConstants.DriverConstants.kDeadband, TuningConstants.isTuningDrivetrain);
 	static final LoggableTunedNumber rotationalSpeedMaxPercentage = new LoggableTunedNumber(
 			"Drive/RotationalSpeedMaxPercentage", .75, TuningConstants.isTuningDrivetrain);
-	static final LoggableTunedNumber autoIntakeAssistPercentage = new LoggableTunedNumber(
-			"Drive/AutoIntakeAssistPercentage", .5, TuningConstants.isTuningDrivetrain);
-	static final LoggableTunedNumber autoIntakeWallSlowDistanceMeters = new LoggableTunedNumber(
-			"Drive/AutoIntakeWallSlowDistanceMeters", 0.9, TuningConstants.isTuningDrivetrain);
-	static final LoggableTunedNumber autoIntakeWallMaxApproachSpeedMetersPerSec = new LoggableTunedNumber(
-			"Drive/AutoIntakeWallMaxApproachSpeedMetersPerSec", 1.2, TuningConstants.isTuningDrivetrain);
-	private static final double TELEOP_SHOOT_ACCEL_SCALE = 1.0 / 6.0;
-	private static final double SHOOT_TRIGGER_FULL_THRESHOLD = 0.875;
 	private Function<Double, Double> translationalCurve = ResponseCurve.QUADRATIC;
 	private Function<Double, Double> rotationalCurve = ResponseCurve.SOFT;
 
-	private Command activeAimCommand = null;
-	private boolean aimInitialized = false;
+	private final java.util.function.UnaryOperator<ChassisVelocities> assist;
 
-	public DrivetrainC(DrivetrainS drivetrainS) {
-		this.drivetrainS = drivetrainS;
+    public DrivetrainC(DrivetrainS drive) {
+        this(drive, java.util.function.UnaryOperator.identity());
+    }
+
+    public DrivetrainC(DrivetrainS drivetrainS, java.util.function.UnaryOperator<ChassisVelocities> assist) {
+        this.assist = assist;
+        this.drivetrainS = drivetrainS;
 		controller = new TunedJoystick(RobotContainer.driveController);
 		controller.setDeadzone(deadzone.get());
 		addRequirements(drivetrainS);
@@ -69,7 +65,7 @@ public class DrivetrainC extends Command {
 
 	@Override
 	public void execute() {
-		updateTeleopShootAccelerationLimit();
+
 		// update the curves
 		LoggableTunedNumber.ifChanged(hashCode(), () -> {
 			translationalCurve = val -> Math.pow(val, translationalResponseCurve.get());
@@ -89,20 +85,6 @@ public class DrivetrainC extends Command {
 				* DriveConstants.kMaxSpeedMetersPerSecond;
 
 
-		if (DriveConstants.autoIntake && activeAimCommand != null && aimInitialized) {
-			try {
-				activeAimCommand.execute();
-			} catch (Exception e) {
-				System.out.println("DrivetrainC error executing AimToRotation: " + e.toString());
-				try {
-					if (activeAimCommand != null)
-						activeAimCommand.end(true);
-				} catch (Exception ex) {
-				}
-				activeAimCommand = null;
-				aimInitialized = false;
-			}
-		}
 		if (RobotContainer.userDrive) {
 			if (DriveConstants.driveType == DriveConstants.DriveTrainType.TANK) {
 				turningSpeed = turningSpeed
@@ -169,132 +151,25 @@ public class DrivetrainC extends Command {
 			if (DriveConstants.driveType == DriveConstants.DriveTrainType.TANK) {
 				chassisSpeeds.vy = 0;
 			}
-			// set modules to proper speeds
+			chassisSpeeds = assist.apply(chassisSpeeds);
+            if (DriveConstants.autoAvoidance) chassisSpeeds = GeomUtil.avoidRobots(chassisSpeeds);
+            if (chassisSpeeds.vx == 0 && chassisSpeeds.vy == 0 && chassisSpeeds.omega == 0) {
+                drivetrainS.stopModules();
+            } else {
+                drivetrainS.setChassisVelocities(chassisSpeeds);
+            }
+            Logger.recordOutput("Controller/autoAvoidance", DriveConstants.autoAvoidance);
+            Logger.recordOutput("Controller/SetTurn", chassisSpeeds.omega);
+            Logger.recordOutput("Controller/SetX", xSpeed);
+            Logger.recordOutput("Controller/SetY", ySpeed);
+        }
+    }
 
-			if (xSpeed == 0 && ySpeed == 0 && turningSpeed == 0) {
-				Logger.recordOutput("Controller/SetTurn", turningSpeed);
-				Logger.recordOutput("Controller/SetX", xSpeed);
-				Logger.recordOutput("Controller/SetY", ySpeed);
-				drivetrainS.setChassisVelocities(new ChassisVelocities(0, 0, 0));// for odom
-				drivetrainS.stopModules();
-				} else {
-					// Deal with opposing robots.
-					if (DriveConstants.autoAvoidance) {
-						chassisSpeeds = GeomUtil.avoidRobots(chassisSpeeds);
-					}
-					// Deal with FUEL
-					/*if (DriveConstants.autoIntake) {
-						Pose2d ourPose = drivetrainS.getLookAheadPose();
-						if (ourPose != null && preferredFuelObservation.isPresent()) {
-							ObjDetectTxyObservation fuelObservation = preferredFuelObservation.get().observation();
-							Translation2d fuelTarget = GeomUtil.projectObjectObservationToField(
-									ourPose,
-									VisionConstants.cameras[CameraID.INTAKE_CAM.ordinal()].getPose().get(),
-									fuelObservation.tx(),
-									fuelObservation.ty(),
-									fuelObservation.distanceMeters());
-							Translation2d robotToFuel = fuelTarget.minus(ourPose.getTranslation());
-							double dist = robotToFuel.getNorm();
-							if (dist > 1e-6) {
-								Rotation2d robotRot = drivetrainS.getRotation2d();
-								Translation2d robotRelativeFuel = robotToFuel.rotateBy(robotRot.unaryMinus());
-								double rx = robotRelativeFuel.getX() / dist;
+    @Override
+    public void end(boolean interrupted) {
+        drivetrainS.stopModules();
+    }
 
-								double driverVx = chassisSpeeds.vx;
-								double driverMag = Math.hypot(
-										chassisSpeeds.vx,
-										chassisSpeeds.vy);
-								double desiredVx = Math.signum(rx) * driverMag;
-
-								double k = autoIntakeAssistPercentage.get();
-								double correctedVx = MathUtil.lerp(driverVx, desiredVx, k);
-
-								ChassisVelocities assistedSpeeds = new ChassisVelocities(
-										correctedVx,
-										chassisSpeeds.vy,
-										chassisSpeeds.omega);
-								Translation3d fieldRelativeVelocity3d = new Translation3d(
-										assistedSpeeds.vx,
-										assistedSpeeds.vy,
-										0.0).rotateBy(new org.wpilib.math.geometry.Rotation3d(0.0, 0.0, robotRot.getRadians()));
-								Translation2d limitedFieldVelocity = GeomUtil.limitVelocityTowardFieldEdge(
-										fieldRelativeVelocity3d.toTranslation2d(),
-										ourPose.getTranslation(),
-										fuelTarget,
-										autoIntakeWallSlowDistanceMeters.get(),
-										autoIntakeWallMaxApproachSpeedMetersPerSec.get());
-								Translation2d limitedRobotVelocity = limitedFieldVelocity.rotateBy(robotRot.unaryMinus());
-
-								chassisSpeeds = new ChassisVelocities(
-										limitedRobotVelocity.getX(),
-										limitedRobotVelocity.getY(),
-										assistedSpeeds.omega);
-							}
-							Logger.recordOutput("Drive/AutoIntakeAssist/FuelTarget",
-									new Pose2d(fuelTarget, ourPose.getRotation()));
-							Logger.recordOutput("Drive/AutoIntakeAssist/ClusterCount",
-									preferredFuelObservation.get().clusterCount());
-							Logger.recordOutput("Drive/AutoIntakeAssist/ClusterScore",
-									preferredFuelObservation.get().clusterScore());
-							Logger.recordOutput("Drive/AutoIntakeAssist/FuelTxDeg", fuelObservation.tx().getDegrees());
-							Logger.recordOutput("Drive/AutoIntakeAssist/FuelTyDeg", fuelObservation.ty().getDegrees());
-							Logger.recordOutput("Drive/AutoIntakeAssist/FuelDistanceMeters",
-									fuelObservation.distanceMeters());
-						}*/
-					}
-				Logger.recordOutput("Controller/autoAvoidance", DriveConstants.autoAvoidance);
-				Logger.recordOutput("Controller/SetTurn", turningSpeed);
-				if (RobotContainer.withinLineTolerance) {
-					System.out.println("Within Line Tolerance");
-				}
-				Logger.recordOutput("Controller/SetX", xSpeed);
-				Logger.recordOutput("Controller/SetY", ySpeed);
-				drivetrainS.setChassisVelocities(chassisSpeeds);
-			}
-		}
-
-	private void updateTeleopShootAccelerationLimit() {
-		if (!(drivetrainS instanceof Swerve swerve)) {
-			return;
-		}
-
-		boolean shouldLimitAccel = RobotState.isTeleopEnabled()
-				&& RobotContainer.driveController.getRightTriggerAxis() >= SHOOT_TRIGGER_FULL_THRESHOLD;
-		ModuleLimits desiredLimits = shouldLimitAccel
-				? new ModuleLimits(
-						DriveConstants.moduleLimitsLow.maxDriveVelocity(),
-						DriveConstants.moduleLimitsLow.maxDriveAcceleration() * TELEOP_SHOOT_ACCEL_SCALE,
-						DriveConstants.moduleLimitsLow.maxSteeringVelocity())
-				: DriveConstants.moduleLimitsLow;
-
-		Logger.recordOutput("Drive/TeleopShootAccelLimited", shouldLimitAccel);
-		Logger.recordOutput("Drive/TeleopShootAccelScale", shouldLimitAccel ? TELEOP_SHOOT_ACCEL_SCALE : 1.0);
-
-		if (!desiredLimits.equals(swerve.getModuleLimits())) {
-			swerve.setCurrentModuleLimits(desiredLimits);
-		}
-	}
-
-	@Override
-	public void end(boolean interrupted) {
-		// make sure to end any active aim if present
-		if (activeAimCommand != null && aimInitialized) {
-			try {
-				activeAimCommand.end(interrupted);
-			} catch (Exception e) {
-			}
-		}
-		activeAimCommand = null;
-		aimInitialized = false;
-		if (drivetrainS instanceof Swerve swerve && !DriveConstants.moduleLimitsLow.equals(swerve.getModuleLimits())) {
-			swerve.setCurrentModuleLimits(DriveConstants.moduleLimitsLow);
-		}
-
-		drivetrainS.stopModules();
-	}
-
-	@Override
-	public boolean isFinished() {
-		return false;
-	}
+    @Override
+    public boolean isFinished() { return false; }
 }
