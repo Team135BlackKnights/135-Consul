@@ -186,7 +186,7 @@ public class VisionIOSouthmoon implements VisionIO {
     inputs.timestamps_april = new double[aprilTagQueue.length];
     inputs.frames_april = new double[aprilTagQueue.length][];
     for (int i = 0; i < aprilTagQueue.length; i++) {
-      inputs.timestamps_april[i] = aprilTagQueue[i].timestamp / 1000000.0;
+      inputs.timestamps_april[i] = aprilTagQueue[i].timestamp / 1_000_000_000.0;
       inputs.frames_april[i] = aprilTagQueue[i].value;
     }
     if (slowPeriodic) {
@@ -200,7 +200,7 @@ public class VisionIOSouthmoon implements VisionIO {
     var objDetectTxyQueue = objDetectTxySubscriber.readQueue();
     ArrayList<ObjDetectTxyObservation> txyObservations = new ArrayList<>();
     for (int i = 0; i < objDetectTxyQueue.length; i++) {
-      double timestamp = objDetectTxyQueue[i].timestamp / 1000000.0;
+      double timestamp = objDetectTxyQueue[i].timestamp / 1_000_000_000.0;
       double[] values = objDetectTxyQueue[i].value;
       if (values.length == 0) {
         continue;
@@ -240,7 +240,7 @@ public class VisionIOSouthmoon implements VisionIO {
       inputs.timestamps_obj = new double[objDetectQueue.length];
       inputs.frames_obj  = new double[objDetectQueue.length][];
       for (int i = 0; i < objDetectQueue.length; i++) {
-        inputs.timestamps_obj[i] = objDetectQueue[i].timestamp / 1000000.0;
+        inputs.timestamps_obj[i] = objDetectQueue[i].timestamp / 1_000_000_000.0;
         inputs.frames_obj[i] = objDetectQueue[i].value;
       }
     } else {

@@ -594,9 +594,12 @@ public class RobotContainer {
 		intakeAssist = new frc.robot.commands.drive.vision.ObjectIntakeAssist(drivetrainS, visionS,
                 frc.robot.subsystems.vision.VisionIO.CameraID.INTAKE_CAM, VisionConstants.AITargets.FUEL.ordinal(),
                 frc.robot.commands.drive.vision.ObjectIntakeAssist.Settings.defaults());
-        drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS, speeds ->
-                org.wpilib.driverstation.RobotState.isTeleopEnabled() && (leftBumperDrive.getAsBoolean() || DriveConstants.autoIntake)
-                        ? intakeAssist.assist(speeds) : speeds));
+        drivetrainS.setDefaultCommand(new DrivetrainC(drivetrainS, speeds -> {
+            if (org.wpilib.driverstation.RobotState.isTeleopEnabled() && (leftBumperDrive.getAsBoolean() || DriveConstants.autoIntake))
+                return intakeAssist.assist(speeds);
+            intakeAssist.reset();
+            return speeds;
+        }));
 		Pathfinding.setPathfinder(pathFinder);
 		// algaeScorer.setDefaultCommand(new AlgaeScorerC(algaeScorer));
 		// superStructureNotifier = new Notifier(superStructure::periodic);

@@ -28,6 +28,14 @@ public final class ObjectIntakeAssist {
     private final CameraID camera;
     private final int classId;
     private final Settings settings;
+    private Translation2d lastPoint;
+    private double lastTime = Double.NEGATIVE_INFINITY;
+
+    public void reset() {
+        lastPoint = null;
+        lastTime = Double.NEGATIVE_INFINITY;
+        Logger.recordOutput("Drive/AutoIntakeAssist/HasTarget", false);
+    }
 
     public ObjectIntakeAssist(DrivetrainS drive, Vision vision, CameraID camera, int classId, Settings settings) {
         this.drive = drive;
@@ -44,14 +52,24 @@ public final class ObjectIntakeAssist {
     private ChassisVelocities calculate(ChassisVelocities input, boolean automatic) {
         var candidate = vision.getPreferredObjDetectObservation(camera, classId);
         Pose2d pose = drive.getLookAheadPose();
-        if (candidate.isEmpty() || pose == null) return lost(input);
-        var item = candidate.get();
-        var obs = item.observation();
-        if (obs == null) return lost(input);
-        double age = TimeUtil.getLogTimeSeconds() - obs.timestamp();
-        if (!(age >= 0 && age <= settings.maxAge && obs.distanceMeters() > 0)) return lost(input);
-        var point = GeomUtil.projectObjectObservationToField(pose, VisionConstants.cameras[camera.ordinal()].getPose().get(),
-                obs.tx(), obs.ty(), obs.distanceMeters());
+        double now = TimeUtil.getLogTimeSeconds();
+        if (pose == null || !Double.isFinite(now)) return lost(input);
+        if (candidate.isPresent()) {
+            var item = candidate.get();
+            var obs = item.observation();
+            if (obs == null || !(obs.timestamp() <= now && now - obs.timestamp() <= settings.maxAge
+                    && obs.distanceMeters() > 0 && Double.isFinite(obs.distanceMeters()))) return lost(input);
+            if (obs.timestamp() > lastTime) {
+                lastPoint = GeomUtil.projectObjectObservationToField(pose, VisionConstants.cameras[camera.ordinal()].getPose().get(),
+                        obs.tx(), obs.ty(), obs.distanceMeters());
+                lastTime = obs.timestamp();
+            }
+            Logger.recordOutput("Drive/AutoIntakeAssist/ClusterCount", item.clusterCount());
+            Logger.recordOutput("Drive/AutoIntakeAssist/ClusterScore", item.clusterScore());
+        }
+        double age = now - lastTime;
+        if (lastPoint == null || age < 0 || age > settings.maxAge) return lost(input);
+        var point = lastPoint;
         var delta = point.minus(pose.getTranslation()).rotateBy(pose.getRotation().unaryMinus());
         double distance = delta.getNorm();
         if (!Double.isFinite(distance) || distance < 1e-6) return lost(input);
@@ -64,6 +82,11 @@ public final class ObjectIntakeAssist {
         double blend = automatic ? 1 : settings.strength;
         double vx = input.vx * (1 - blend) + blend * sign * speed * Math.max(0, Math.cos(error));
         double vy = automatic ? 0 : input.vy;
+        double magnitude = Math.hypot(vx, vy);
+        if (magnitude > speed && magnitude > 0) {
+            vx *= speed / magnitude;
+            vy *= speed / magnitude;
+        }
         double omega = automatic || Math.abs(input.omega) < .05 ? turn : input.omega;
         var field = new Translation2d(vx, vy).rotateBy(pose.getRotation());
         var bounded = GeomUtil.limitVelocityTowardFieldEdge(field, pose.getTranslation(), point,
@@ -71,13 +94,11 @@ public final class ObjectIntakeAssist {
         Logger.recordOutput("Drive/AutoIntakeAssist/HasTarget", true);
         Logger.recordOutput("Drive/AutoIntakeAssist/Target", new Pose2d(point, pose.getRotation()));
         Logger.recordOutput("Drive/AutoIntakeAssist/Age", age);
-        Logger.recordOutput("Drive/AutoIntakeAssist/ClusterCount", item.clusterCount());
-        Logger.recordOutput("Drive/AutoIntakeAssist/ClusterScore", item.clusterScore());
         return new ChassisVelocities(bounded.getX(), bounded.getY(), omega);
     }
 
     private ChassisVelocities lost(ChassisVelocities input) {
-        Logger.recordOutput("Drive/AutoIntakeAssist/HasTarget", false);
+        reset();
         return input;
     }
 }
