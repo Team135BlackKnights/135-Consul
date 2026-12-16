@@ -1,5 +1,8 @@
 package frc.robot.commands.drive;
 
+import java.util.Set;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.Mechanism;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,7 +20,7 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Distance;
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import frc.robot.RobotContainer;
 import frc.robot.subsystems.drive.DrivetrainS;
 import frc.robot.utils.TriConsumer;
@@ -33,7 +36,28 @@ import frc.robot.utils.drive.LocalADStarAK;
  * - If your APTarget constructor signature differs, adjust
  * makeAPTargetFromPose(...) (marked).
  */
-public class AutoPilotAlign extends Command {
+public class AutoPilotAlign implements Command {
+	private final Set<Mechanism> requirements;
+
+	@Override
+	public String name() { return "AutoPilotAlign"; }
+
+	@Override
+	public Set<Mechanism> requirements() { return requirements; }
+
+	@Override
+	public void run(Coroutine c) {
+		reset();
+		while (true) {
+			update();
+			if (isFinished) return;
+			c.yield();
+		}
+	}
+
+	@Override
+	public void onCancel() { m_drivetrain.stopModules(); }
+
     private final LocalADStarAK adStar;
     private final TriConsumer<PathConstraints, GoalEndState, Pose2d> pathConsumer;
     private final APTarget m_finalTarget;
@@ -64,11 +88,10 @@ public class AutoPilotAlign extends Command {
         this.m_drivetrain = drivetrain;
         this.goalEndState = new GoalEndState(finalTarget.getVelocity(), finalTarget.getReference().getRotation());
         this.lookaheadMeters = lookaheadMeters;
-        addRequirements(drivetrain);
+        requirements = Set.of(drivetrain, DrivetrainS.headingFeedback);
     }
 
-    @Override
-    public void initialize() {
+    private void reset() {
         isFinished = false;
         tight = false;
         autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kFastProfile);
@@ -76,14 +99,13 @@ public class AutoPilotAlign extends Command {
 
         desiredRotation = m_drivetrain.getRotation2d();
         thetaControllerCommand = new AimToRotation(() -> desiredRotation, m_drivetrain, constraints.get());
-        thetaControllerCommand.initialize();
+        thetaControllerCommand.reset();
 
         // Set goal ONCE (unless the goal actually changes)
         adStar.setGoalPosition(m_finalTarget.getReference().getTranslation());
     }
 
-    @Override
-    public void execute() {
+    private void update() {
         Pose2d robotPose = m_drivetrain.getLookAheadPose();
         ChassisVelocities currentRobotRelative = m_drivetrain.getChassisVelocities();
         adStar.setStartPosition(robotPose.getTranslation());
@@ -131,7 +153,7 @@ public class AutoPilotAlign extends Command {
                 m_drivetrain.getRotation2d());
 
         desiredRotation = goalEndState.rotation();
-        thetaControllerCommand.execute();
+        thetaControllerCommand.update();
 
         // System.out.println("Execution time: " + (endTime - startTime) + " ms");
 
@@ -145,14 +167,9 @@ public class AutoPilotAlign extends Command {
     }
 
     @Override
-    public boolean isFinished() {
-        return isFinished;
-    }
-
-    @Override
-    public void end(boolean interrupted) {
-        if (interrupted || !handoff) m_drivetrain.stopModules();
-        thetaControllerCommand.end(interrupted);
+	public void onExit() {
+        if (!handoff) m_drivetrain.stopModules();
+        thetaControllerCommand.onExit();
         RobotContainer.angleOverrider = Optional.empty();
         RobotContainer.angularSpeed = 0;
         RobotContainer.userDrive = true;

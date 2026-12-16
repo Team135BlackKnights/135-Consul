@@ -3,58 +3,52 @@
 // the WPILib BSD license file in the root directory of this project.
 
 package frc.robot.utils.Touchboard;
-import org.wpilib.networktables.BooleanPublisher;
-import org.wpilib.networktables.BooleanSubscriber;
-import org.wpilib.networktables.NetworkTable;
-import org.wpilib.networktables.NetworkTableInstance;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.SubsystemBase;
+import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Mechanism;
 
-public class DoubleActionButton extends SubsystemBase {
+public class DoubleActionButton implements Mechanism {
 
-  final BooleanSubscriber dataSubscriber;
-  final BooleanPublisher dataPublisher;
-  
+  private final LoggedNetworkBoolean input;
+  private boolean closed;
+
   String buttonName;
   boolean prev = false;
 
   Command executed;
   Command Finished;
-  
-  public DoubleActionButton(String buttonName, Command executed, Command Finished) {
-    NetworkTableInstance inst = NetworkTableInstance.getDefault();
-    NetworkTable datatable = inst.getTable("touchboard");
 
-    dataPublisher = datatable.getBooleanTopic(buttonName).publish();
-    dataSubscriber = datatable.getBooleanTopic(buttonName).subscribe(false);
-    
+  public DoubleActionButton(String buttonName, Command executed, Command Finished) {
+    getRegisteredScheduler().addPeriodic(this::periodic);
+    input = new LoggedNetworkBoolean("/touchboard/" + buttonName, false);
     this.Finished = Finished;
     this.executed = executed;
   }
 
   public boolean getValue() {
-    return dataSubscriber.get();
-  } 
-
+    return input.get();
+  }
 
   public void periodic() {
-    boolean value = dataSubscriber.get();
+    if (closed) return;
+    boolean value = input.get();
 
     if (value) {
-      CommandScheduler.getInstance().schedule(executed);
-      
+      Scheduler.getDefault().schedule(executed);
+
     }else{
-      executed.cancel();
+      Scheduler.getDefault().cancel(executed);
     }
 
     if(!value && prev != value){
-      CommandScheduler.getInstance().schedule(Finished);
+      Scheduler.getDefault().schedule(Finished);
     }
     prev = value;
   }
 
   public void close() {
-    dataSubscriber.close();
+    closed = true;
+    Scheduler.getDefault().cancel(executed);
   }
 }
