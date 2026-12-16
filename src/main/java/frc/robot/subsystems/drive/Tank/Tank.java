@@ -172,7 +172,7 @@ public class Tank extends SubsystemChecker implements DrivetrainS {
 	}
 
 	@Override
-	public void periodic() {
+	protected void subsystemPeriodic() {
 		long timestampNs = System.nanoTime();
 		io.updateInputs(inputs);
 		Logger.processInputs("Drive", inputs);

@@ -35,6 +35,7 @@ import org.wpilib.driverstation.*;
 import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Threads;
+import frc.robot.utils.LoopProfile;
 import org.wpilib.system.Watchdog;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
@@ -80,7 +81,7 @@ public class Robot extends LoggedRobot {
 	public static boolean isRed;
 	private boolean isPracticeDSMode = false, loggerStarted = false, matchHasEnded = false;
 	public static double matchTime = 0;
-	private double lastMatchTime = 0, previousTime = System.currentTimeMillis(), accumulatedCharge = 0;
+	private double lastMatchTime = 0;
 	@SuppressWarnings("unused")
 	private static final List<PeriodicFunction> periodicFunctions = new ArrayList<>();
 	public static final CANBus rioCanBus = DriveConstants.rioCanBus;
@@ -208,7 +209,7 @@ public class Robot extends LoggedRobot {
 		org.wpilib.networktables.NetworkTableInstance.getDefault().getTable("SmartDashboard").getEntry("ShouldEndLog").setBoolean(false);
 		// read the accumated charge from the last boot, so we can set it to that on
 		// boot.
-		accumulatedCharge = 0;
+
 		// Publish the current mode of the robot (to check in pit display)
 		Logger.recordOutput("SystemStatus/robotMode", Constants.currentMode);
 		Elastic.selectTab("Disabled/Prematch");
@@ -226,6 +227,7 @@ public class Robot extends LoggedRobot {
 	 */
 	@Override
 	public void robotPeriodic() {
+		long loopStart = System.nanoTime();
 		// Every 10 seconds, call the GC. Yes, CPU cycles, BUT it's better than running
 		// out of memory.
 		if (System.currentTimeMillis() % 10000 < 20) {
@@ -233,28 +235,6 @@ public class Robot extends LoggedRobot {
 		}
 		Threads.setCurrentThreadPriority(99); // Java magic to speed up loops.
 
-		long currentTime = System.currentTimeMillis();
-
-		if (Constants.logBatteryPercent) {
-			// This is where we update the battery voltage and current draw. Converts
-			// current draw (Amps) to Coloumbs.
-			double deltaTime = currentTime - previousTime;
-			previousTime = currentTime;
-			// Calculate the charge used since the last update (this is borked by the new
-			// AKit PDP)
-			double chargeUsed = 0 * deltaTime;// pdh.getInstance().pdpTotalCurrent * deltaTime; //pdpTotalCurrent is the
-												// total current draw in amps from the PDP AT THIS MOMENT!
-			accumulatedCharge += chargeUsed;
-
-			// Calculate the remaining charge percentage
-			double batteryPercentage = 100 * (1 - (accumulatedCharge / (64800 - 4800))); // 64800 is the total charge of
-																							// the
-			// battery in Coloumbs (18 * 3600s/hr)
-			batteryPercentage = Math.max(0, batteryPercentage); // Ensure it doesn't go below 0%
-			Logger.recordOutput("SystemStatus/BatteryPercentage", batteryPercentage);
-			Logger.recordOutput("SystemStatus/AccumulatedCharge", accumulatedCharge);
-		}
-		// Record the current accumated charge, so we can set it to that on next boot.
 		Logger.recordOutput("FMS/isFMSAttached", RobotState.isFMSAttached());
 		LoggableTunedNumber.ifChanged(hashCode(), () -> {
 			DriveConstants.pathConstraints = new PathConstraints(
@@ -279,12 +259,17 @@ public class Robot extends LoggedRobot {
 		// and running subsystem periodic() methods. This must be called from the
 		// robot's periodic
 		// block in order for anything in the Command-based framework to work.
-		CommandScheduler.getInstance().run();
+		long phase = System.nanoTime();
+        CommandScheduler.getInstance().run();
+        phase = LoopProfile.phase("CommandScheduler", phase);
 		VirtualSubsystem.periodicAll();
+        phase = LoopProfile.phase("VirtualSubsystems", phase);
 		for (PeriodicFunction f : periodicFunctions) {
 			f.runIfReady();
 		}
-		Logger.recordOutput("SystemStatus/MemoryTotal", Runtime.getRuntime().totalMemory());
+		LoopProfile.phase("RegisteredCallbacks", phase);
+        LoopProfile.health(Constants.currentMode == Constants.Mode.REAL);
+        Logger.recordOutput("SystemStatus/MemoryTotal", Runtime.getRuntime().totalMemory());
 		Logger.recordOutput("SystemStatus/MemoryFree", Runtime.getRuntime().freeMemory());
 		matchTime = MatchState.getMatchTime();
 		Logger.recordOutput("MatchTime", matchTime);
@@ -295,9 +280,11 @@ public class Robot extends LoggedRobot {
 
 		Logger.recordOutput("SystemStatus/BatteryVoltage", batteryVoltage);
 
-		updateAdvantageScopePiecesLive();
+		phase = System.nanoTime();
+        updateAdvantageScopePiecesLive();
+        LoopProfile.phase("AdvantageScope", phase);
 
-		double runtimeMS = (System.currentTimeMillis() - currentTime);
+		double runtimeMS = (System.nanoTime() - loopStart) * 1e-6;
 		// long to double for the recordOutput
 		Logger.recordOutput("SystemStatus/RobotPeriodicMS", runtimeMS);
 		Threads.setCurrentThreadPriority(10); // Return to normal thread priority (so when next loop comes, max
@@ -312,6 +299,7 @@ public class Robot extends LoggedRobot {
 	/** This function is called once each time the robot enters Disabled mode. */
 	@Override
 	public void disabledInit() {
+        LoopProfile.resetAll();
 		// make sure we are on the correct side
 		isRed = MatchState.getAlliance().isPresent()
 				? MatchState.getAlliance().get() == Alliance.RED

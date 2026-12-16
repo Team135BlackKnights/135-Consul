@@ -173,6 +173,7 @@ public class DriveAndAimToRotation extends Command {
 		driveControllerCommand = new DriveToTranslation(drive, isAuto, positionSupplier, constraints);
 		thetaControllerCommand.initialize();
 		driveControllerCommand.initialize();
+        updateConstraints(constraints, toleranceSupplier.get());
 		System.out.println("DriveAndAimToRotation initialized");
 	}
 
