@@ -19,12 +19,8 @@ import org.wpilib.units.Units;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.command2.Command;
 import frc.robot.RobotContainer;
-import frc.robot.Constants.TuningConstants;
 import frc.robot.subsystems.drive.DrivetrainS;
-import frc.robot.utils.GeomUtil;
-import frc.robot.utils.LoggableTunedNumber;
 import frc.robot.utils.TriConsumer;
-import frc.robot.utils.CompetitionFieldUtils.FieldConstants;
 import frc.robot.utils.drive.DriveConstants;
 import frc.robot.utils.drive.LocalADStarAK;
 
@@ -48,9 +44,19 @@ public class AutoPilotAlign extends Command {
     private AimToRotation thetaControllerCommand;
     private Rotation2d desiredRotation;
     private frc.robot.utils.autopilot.Autopilot autopilot;
-    private boolean currentlyCloseToTrench = false;
+    private boolean tight;
+    private double finishRadius = Double.NaN;
+    private boolean handoff;
+    private java.util.function.Supplier<PathConstraints> constraints = () -> DriveConstants.pathConstraints;
 
-    private final static LoggableTunedNumber trenchCircleDistance = new LoggableTunedNumber("AutoPilot/TrenchCircleDistance", 2.0, TuningConstants.isTuningMacros);
+    public AutoPilotAlign finishAt(double radius, boolean handoff, java.util.function.Supplier<PathConstraints> constraints) {
+        if (!Double.isFinite(radius) || radius <= 0) throw new IllegalArgumentException("Invalid finish radius");
+        this.finishRadius = radius;
+        this.handoff = handoff;
+        this.constraints = constraints;
+        return this;
+    }
+
     public AutoPilotAlign(LocalADStarAK adStar, APTarget finalTarget, DrivetrainS drivetrain, double lookaheadMeters) {
         this.adStar = adStar;
         this.pathConsumer = adStar.pathConsumer();
@@ -64,12 +70,12 @@ public class AutoPilotAlign extends Command {
     @Override
     public void initialize() {
         isFinished = false;
-        currentlyCloseToTrench = false;
+        tight = false;
         autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kFastProfile);
         RobotContainer.userDrive = false;
 
         desiredRotation = m_drivetrain.getRotation2d();
-        thetaControllerCommand = new AimToRotation(() -> desiredRotation, m_drivetrain, DriveConstants.pathConstraints);
+        thetaControllerCommand = new AimToRotation(() -> desiredRotation, m_drivetrain, constraints.get());
         thetaControllerCommand.initialize();
 
         // Set goal ONCE (unless the goal actually changes)
@@ -82,11 +88,12 @@ public class AutoPilotAlign extends Command {
         ChassisVelocities currentRobotRelative = m_drivetrain.getChassisVelocities();
         adStar.setStartPosition(robotPose.getTranslation());
         // get path from supplier
-        pathConsumer.accept(DriveConstants.pathConstraints, goalEndState, m_finalTarget.getReference());
+        pathConsumer.accept(constraints.get(), goalEndState, m_finalTarget.getReference());
         List<Pose2d> path = adStar.cachedPath;
 
         APTarget activeTarget;
-        if (path == null || path.size() < 2) {
+        double remaining = robotPose.getTranslation().getDistance(m_finalTarget.getReference().getTranslation());
+        if (path == null || path.size() < 2 || remaining <= lookaheadMeters) {
             activeTarget = m_finalTarget;
         } else {
             // compute lookahead pose and tangent
@@ -110,14 +117,11 @@ public class AutoPilotAlign extends Command {
         Pose2d maskedPose = new Pose2d(
                 robotPose.getTranslation(),
                 maskedRot);
-        //if the robot pose is within a trench of 2 meters, we use the Tight profile, otherwise, we use the fast profile
-        if (closeToATrench() && !currentlyCloseToTrench)  {
-            autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kTightProfile);
-            System.out.println("Using tight profile");
-            currentlyCloseToTrench = true;
-        } else if (!closeToATrench() && currentlyCloseToTrench) {
-            autopilot = new frc.robot.utils.autopilot.Autopilot(DriveConstants.AutopilotConstants.kFastProfile);
-            currentlyCloseToTrench = false;
+        boolean useTight = !handoff && remaining < lookaheadMeters;
+        if (tight != useTight) {
+            tight = useTight;
+            autopilot = new frc.robot.utils.autopilot.Autopilot(tight
+                    ? DriveConstants.AutopilotConstants.kTightProfile : DriveConstants.AutopilotConstants.kFastProfile);
         }
         APResult out = autopilot.calculate(maskedPose, maskedRobotRelative, activeTarget);
 
@@ -135,24 +139,11 @@ public class AutoPilotAlign extends Command {
                 .setChassisVelocities(robotRelativeFromField.plus(new ChassisVelocities(0, 0, RobotContainer.angularSpeed)));
         Logger.recordOutput("RobotState/ActiveAutopilotTarget", activeTarget.getReference());
         Logger.recordOutput("RobotState/EndAutopilotTarget", m_finalTarget.getReference());
-        if (autopilot.atTarget(m_drivetrain.getPose(), m_finalTarget) && thetaControllerCommand.atGoal()) {
-            isFinished = true;
-        }
+        isFinished = Double.isNaN(finishRadius)
+                ? autopilot.atTarget(m_drivetrain.getPose(), m_finalTarget) && thetaControllerCommand.atGoal()
+                : m_drivetrain.getPose().getTranslation().getDistance(m_finalTarget.getReference().getTranslation()) <= finishRadius;
     }
-    private boolean closeToATrench() {
-        Pose2d robotPose = m_drivetrain.getPose();
-        Translation2d pos = robotPose.getTranslation();
-        // check if we're within 2 meters of either trench
-        Translation2d[] trenchCenters = {
-            FieldConstants.LeftTrench.openingCenter,
-            FieldConstants.RightTrench.openingCenter,
-            // opposite side, too
-            GeomUtil.apply(FieldConstants.LeftTrench.openingCenter, true),
-            GeomUtil.apply(FieldConstants.RightTrench.openingCenter,true)
-        }; 
-        double distanceThreshold = trenchCircleDistance.get();
-        return pos.getDistance(trenchCenters[0]) < distanceThreshold || pos.getDistance(trenchCenters[1]) < distanceThreshold || pos.getDistance(trenchCenters[2]) < distanceThreshold || pos.getDistance(trenchCenters[3]) < distanceThreshold;
-    }
+
     @Override
     public boolean isFinished() {
         return isFinished;
@@ -160,7 +151,7 @@ public class AutoPilotAlign extends Command {
 
     @Override
     public void end(boolean interrupted) {
-        m_drivetrain.stopModules();
+        if (interrupted || !handoff) m_drivetrain.stopModules();
         thetaControllerCommand.end(interrupted);
         RobotContainer.angleOverrider = Optional.empty();
         RobotContainer.angularSpeed = 0;
