@@ -229,7 +229,6 @@ public class DriveConstants {
 			getDriveTrainMotors(1).freeSpeed / TrainConstants.kDriveMotorGearRatioHigh
 					* TrainConstants.kWheelDiameter.get() / 2
 					/ new Translation2d(kChassisLength / 2, kChassisWidth / 2).getNorm());
-	// AutoPilot constants are disabled until a 2027-compatible vendordep is published.
 	public static class AutopilotConstants {
 			public static final APConstraints kTightAutopilotAPConstraints =
 			new APConstraints().withAcceleration(maxTranslationalAcceleration.get()/2).withJerk(1.5);
