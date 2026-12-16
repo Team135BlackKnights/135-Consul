@@ -20,6 +20,9 @@ public class DynamicElevatorIOSim implements DynamicElevatorIO {
     private double appliedVolts = 0.0;
 
     public DynamicElevatorIOSim() {
+        frc.robot.utils.SimValidation.positive("elevator mass", AdvancedMechanismConstants.DynamicElevator.carriageMass);
+        frc.robot.utils.SimValidation.positive("elevator gearing", AdvancedMechanismConstants.DynamicElevator.elevatorGearing);
+        frc.robot.utils.SimValidation.positive("elevator conversion", AdvancedMechanismConstants.DynamicElevator.axleToMeters);
         simElevator = new ElevatorSim(gearbox,
                 AdvancedMechanismConstants.DynamicElevator.elevatorGearing,
                 AdvancedMechanismConstants.DynamicElevator.carriageMass,
@@ -74,12 +77,12 @@ public class DynamicElevatorIOSim implements DynamicElevatorIO {
         Logger.recordOutput("DynamicElevator/Sim/SimTorque", torqueCurrent);
         inputTorqueCurrent = torqueCurrent;
         appliedVolts = gearbox.getVoltage(
-                gearbox.getTorque(inputTorqueCurrent), simState.get(1, 0) / AdvancedMechanismConstants.DynamicElevator.axleToMeters);
+                gearbox.getTorque(inputTorqueCurrent), simState.get(1, 0) * AdvancedMechanismConstants.DynamicElevator.elevatorGearing / AdvancedMechanismConstants.DynamicElevator.axleToMeters);
         appliedVolts = Math.clamp(appliedVolts, -6, 6);
     }
 
     private void setInputVoltage(double voltage) {
-        setInputTorqueCurrent(gearbox.getCurrent(simState.get(1) / AdvancedMechanismConstants.DynamicElevator.axleToMeters, voltage));
+        setInputTorqueCurrent(gearbox.getCurrent(simState.get(1) * AdvancedMechanismConstants.DynamicElevator.elevatorGearing / AdvancedMechanismConstants.DynamicElevator.axleToMeters, voltage));
     }
     public void setState(double positionMeters, double velocityMetersPerSecond){
         simElevator.setState(positionMeters, velocityMetersPerSecond);

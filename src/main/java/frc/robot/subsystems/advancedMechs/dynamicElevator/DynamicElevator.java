@@ -116,7 +116,7 @@ public class DynamicElevator extends SubsystemChecker {
                         AdvancedMechanismConstants.DynamicElevator.maxVelocity.get(), AdvancedMechanismConstants.DynamicElevator.maxAccel.get()));
     }
 
-    public void periodic() {
+    protected void subsystemPeriodic() {
         io.updateInputs(inputs);
         Logger.processInputs("DynamicElevator", inputs);
         LoggableTunedNumber.ifChanged(hashCode(), () -> {

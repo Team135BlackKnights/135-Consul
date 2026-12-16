@@ -110,7 +110,7 @@ public class PinkArm extends SubsystemChecker {
     }
 
     @Override
-    public void periodic() {
+    protected void subsystemPeriodic() {
 
         // update
         extensionIO.updateInputs(extensionInputs);

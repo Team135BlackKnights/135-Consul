@@ -124,6 +124,8 @@ public class RobotContainer {
 	// The robot's subsystems and commands are defined here...
 	public static DrivetrainS drivetrainS;
 	public static PinkArm pinkArm;
+    public static frc.robot.subsystems.advancedMechs.Turret.Turret turret;
+    public static frc.robot.subsystems.advancedMechs.SingleJointedArm pivot;
 	public static Toggles toggles;
 	public static LocalADStarAK pathFinder = new LocalADStarAK();
 	private final LoggedNetworkChooser<Command> autoChooser;
@@ -572,7 +574,15 @@ public class RobotContainer {
 						break;
 				}
 
-				pinkArm = new PinkArm(new ExtensionIOSim(), new ShoulderIOSim(), new WristIOSim());
+				turret = frc.robot.subsystems.advancedMechs.Turret.Turret.simulated("Turret");
+                turret.registerDriveLimits(.5, 1.0 / 6, .7);
+                turret.configureShotSimulation(.6, 1.8);
+                var pivotConfig = new frc.robot.subsystems.advancedMechs.axis.Axis.Config(
+                        0, Math.PI / 2, -1, 8, true, .4, 4, .03, frc.robot.subsystems.advancedMechs.axis.Axis.Gains.ARM);
+                pivot = new frc.robot.subsystems.advancedMechs.SingleJointedArm("Pivot", pivotConfig,
+                        new frc.robot.subsystems.advancedMechs.axis.SimAxisIO(
+                                org.wpilib.math.system.DCMotor.getKrakenX44Foc(1), 10, .0005, 0, Math.PI / 2));
+                pinkArm = new PinkArm(new ExtensionIOSim(), new ShoulderIOSim(), new WristIOSim());
 				toggles = new Toggles(new TogglesIONetworkTables());
 				System.out.println("SIM SETUP DONE!");
 				break;
@@ -873,7 +883,7 @@ public class RobotContainer {
 	 */
 	public static double[] getCurrentDraw() {
 
-		return new double[] { Math.min(drivetrainS.getCurrent(), 200) };
+		return java.util.Arrays.stream(getAllSubsystems()).mapToDouble(s -> Math.min(s.getCurrent(), 200)).toArray();
 		// superStructure.getCurrent() };
 	}
 
@@ -908,7 +918,7 @@ public class RobotContainer {
 
 	public static HashMap<String, Double> getAllTemps() {
 		// List of HashMaps
-		List<HashMap<String, Double>> maps = List.of(drivetrainS.getTemps());
+		List<HashMap<String, Double>> maps = java.util.Arrays.stream(getAllSubsystems()).map(SubsystemChecker::getTemps).toList();
 
 		// Combine all maps
 		HashMap<String, Double> combinedMap = combineMaps(maps);
@@ -921,19 +931,24 @@ public class RobotContainer {
 	 * @return true if ALL systems were good.
 	 */
 	public static boolean allSystemsOK() {
-		return drivetrainS.getTrueSystemStatus() == SubsystemChecker.SystemStatus.OK;
+		return java.util.Arrays.stream(getAllSubsystems()).allMatch(s -> s.getSystemStatus() == SubsystemChecker.SystemStatus.OK);
 	}
 
 	public static Collection<ParentDevice> getOrchestraDevices() {
 
 		Collection<ParentDevice> devices = new ArrayList<>();
-		devices.addAll(drivetrainS.getDriveOrchestraDevices());
+		for (var subsystem : getAllSubsystems()) devices.addAll(subsystem.getOrchestraDevices());
 		return devices;
 	}
 
 	public static SubsystemChecker[] getAllSubsystems() {
 
-		SubsystemChecker[] subsystems = new SubsystemChecker[1];
+		SubsystemChecker[] subsystems = new SubsystemChecker[turret == null ? 2 : 4];
+        subsystems[1] = pinkArm;
+        if (turret != null) {
+            subsystems[2] = turret;
+            subsystems[3] = pivot;
+        }
 		switch (DriveConstants.driveType) {
 			case SWERVE:
 				subsystems[0] = (Swerve) drivetrainS;
