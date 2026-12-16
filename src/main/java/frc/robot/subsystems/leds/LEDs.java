@@ -1,6 +1,6 @@
 package frc.robot.subsystems.leds;
 
-import org.wpilib.command2.Command;
+import org.wpilib.command3.Command;
 import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
 import org.wpilib.driverstation.DriverStationErrors;
@@ -29,7 +29,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 import javax.imageio.ImageIO;
-import org.wpilib.command2.Commands;
 
 import com.ctre.phoenix6.hardware.ParentDevice;
 import java.util.Collections;
@@ -1540,12 +1539,12 @@ public class LEDs extends SubsystemChecker {
 	 */
 	@Override
 	protected Command systemCheckCommand() {
-		return Commands.sequence(
-				run(() -> updateLEDState(new LEDState(LEDStates.RAINBOW, 0)))
-						.withTimeout(5),
-				runOnce(() -> {
+		var checks = Command.sequence(
+				runRepeatedly(() -> updateLEDState(new LEDState(LEDStates.RAINBOW, 0))).named("Test output").withTimeout(org.wpilib.units.Units.Seconds.of(5)),
+				run(c -> {
 					System.out.println("OVER");
-				})).until(() -> !getFaults().isEmpty());
+				}).named("Verify output")).until(() -> !getFaults().isEmpty()).named("Test " + getName());
+		return checks;
 	}
 
 	@Override

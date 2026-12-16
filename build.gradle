@@ -81,6 +81,8 @@ dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
+    // PathPlanner SystemCore alpha-4.1 still links v2. Only PathPlannerAdapter runs its commands.
+    implementation "org.wpilib.commandsv2:commandsv2-java:2027.0.0-alpha-8"
 
     systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
     systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)
@@ -114,8 +116,15 @@ test {
 }
 
 // Simulation configuration (e.g. environment variables).
-wpi.sim.addGui().defaultEnabled = true
-wpi.sim.addDriverstation()
+def akitLogPath = System.getProperty("akit.log.path") ?: System.getenv("AKIT_LOG_PATH")
+def isReplay = akitLogPath != null || System.getProperty("simMode") == "REPLAY"
+wpi.sim.addGui().defaultEnabled = !isReplay
+wpi.sim.addDriverstation().defaultEnabled = !isReplay
+tasks.named("run", JavaExec) {
+    systemProperty "simMode", isReplay ? "REPLAY" : "SIM"
+    if (akitLogPath != null) environment "AKIT_LOG_PATH", akitLogPath
+    standardInput = System.in
+}
 
 // Setting up my Jar File. In this case, adding all libraries into the main jar ('fat/shaded jar')
 // in order to make them all available at runtime and merging service files to make JSON work.

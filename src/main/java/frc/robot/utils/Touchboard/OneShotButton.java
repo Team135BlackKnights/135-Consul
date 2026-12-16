@@ -3,49 +3,46 @@
 // the WPILib BSD license file in the root directory of this project.
 
 package frc.robot.utils.Touchboard;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SubsystemBase;
+import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Mechanism;
 
-import org.wpilib.networktables.*;
 import java.util.function.Supplier;
 
-public class OneShotButton extends SubsystemBase {
+public class OneShotButton implements Mechanism {
 
-  final BooleanSubscriber dataSubscriber;
-  final BooleanPublisher dataPublisher;
-  
+  private final LoggedNetworkBoolean input;
+  private boolean closed;
+
   String buttonName;
   boolean prev = false;
 
-  Supplier<Command> executed = ()->Commands.none();
-  
+  Supplier<Command> executed = ()->Command.noRequirements(c -> {}).named("Do nothing");
+
   public OneShotButton(String buttonName, Supplier<Command> executed) {
-    NetworkTableInstance inst = NetworkTableInstance.getDefault();
-    NetworkTable datatable = inst.getTable("touchboard");
-
-    dataPublisher = datatable.getBooleanTopic(buttonName).publish();
-    dataSubscriber = datatable.getBooleanTopic(buttonName).subscribe(false);
-
+    getRegisteredScheduler().addPeriodic(this::periodic);
+    input = new LoggedNetworkBoolean("/touchboard/" + buttonName, false);
     this.executed=executed;
   }
 
   public boolean getValue() {
-    return dataSubscriber.get();
-  } 
+    return input.get();
+  }
 
   public void periodic() {
-    boolean value = dataSubscriber.get();
+    if (closed) return;
+    boolean value = input.get();
 
     if (value != prev && value == true) {
       //ensures it dosent accidentally get executed twice from packet loss or network lag
-      CommandScheduler.getInstance().schedule(executed.get());
-      dataPublisher.set(false);
+      Scheduler.getDefault().schedule(executed.get());
+      input.set(false);
     }
+    prev = value;
   }
 
   public void close() {
-    dataSubscriber.close();
+    closed = true;
   }
 }

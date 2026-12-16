@@ -3,7 +3,7 @@ import java.util.function.Function;
 
 import org.littletonrobotics.junction.Logger;
 
-import org.wpilib.driverstation.NiDsXboxController;
+import org.wpilib.command3.button.CommandNiDsXboxController;
 
 /**
  * Utility class for scaling and tuning joystick values from a controller.
@@ -11,13 +11,13 @@ import org.wpilib.driverstation.NiDsXboxController;
 public final class TunedJoystick {
 
     private double deadzone;
-    private NiDsXboxController cntrllr;
+    private final CommandNiDsXboxController cntrllr;
     private Function<Double, Double> responseCurve;
-    
-    public TunedJoystick(NiDsXboxController c) {
+
+    public TunedJoystick(CommandNiDsXboxController c) {
         this.cntrllr = c;
         this.responseCurve = ResponseCurve.LINEAR; // Default to linear
-        this.deadzone = 0.1d; 
+        this.deadzone = 0.1d;
     }
     /* Utility class for predefined response curves */
     public static class ResponseCurve {
@@ -27,7 +27,6 @@ public final class TunedJoystick {
         public static final Function<Double, Double> QUADRATIC = val -> Math.pow(val, 2.0);
         public static final Function<Double, Double> CUBIC = val -> Math.pow(val, 3.0);
     }
-
 
     /* Epic math that scales one domain to a new domain */
     static double map(double val, double in_min, double in_max, double out_min, double out_max) {
@@ -63,7 +62,7 @@ public final class TunedJoystick {
      */
     public TunedJoystick setDeadzone(double d) {
         // Check for negative just in case
-        this.deadzone = Math.abs(d);
+        this.deadzone = Math.clamp(Math.abs(d), 0.0, 1.0);
         return this;
     }
 
